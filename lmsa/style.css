@@ -1,0 +1,39 @@
+/*
+Theme Name: LMSA
+Theme URI: https://flalmsa.org/
+Author: Lake Monroe Sailing Association
+Description: Theme for the Lake Monroe Sailing Association site. Navy and signal orange, a full-width race photo at the top of the home page with the next event right underneath, the club calendar, notices and sponsors.
+Version: 1.0.0
+Requires at least: 6.5
+Tested up to: 7.1
+Requires PHP: 8.1
+License: GNU General Public License v2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: lmsa
+Tags: custom-menu, featured-images, accessibility-ready, responsive-layout
+Update URI: https://github.com/waddedMeat/lmsa-wordpress
+*/
+
+/*
+ * Shared styles live in assets/css/base.css, built from the design tokens at its top
+ * (navy masthead and menu bar, white content with orange actions).
+ * This file holds the few rules that finish the look. Child themes replace this file, not base.css.
+ */
+
+/* The header button sits on navy, so it keeps its orange fill but gains a lighter hover. */
+.site-header .header-cta:hover {
+	background: #e0560f;
+}
+
+.next-strip .tag--hot {
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.quick-tile {
+	border-top: 4px solid var(--c-primary);
+}
+
+.quick-tile:hover {
+	border-top-color: var(--c-accent);
+}

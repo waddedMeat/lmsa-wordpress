@@ -1,0 +1,73 @@
+/*
+ * Block editor styles. The active design's style.css is loaded after this file and supplies the tokens;
+ * these defaults cover the parent theme on its own.
+ */
+
+:root {
+	--c-bg: #ffffff;
+	--c-surface: #f2f5f8;
+	--c-ink: #0f1b2a;
+	--c-muted: #4a5868;
+	--c-line: #dce3ea;
+	--c-accent: #c2410c;
+	--c-on-accent: #ffffff;
+	--c-link: #0e2a47;
+	--f-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+	--f-body: "Inter", "Segoe UI", system-ui, sans-serif;
+	--fw-display: 800;
+	--tt-display: none;
+	--ls-display: -0.02em;
+	--radius: 6px;
+	--radius-btn: 6px;
+}
+
+body {
+	background: var(--c-bg);
+	color: var(--c-ink);
+	font-family: var(--f-body);
+	font-size: 17px;
+	line-height: 1.6;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.editor-post-title__input {
+	font-family: var(--f-display);
+	font-weight: var(--fw-display);
+	text-transform: var(--tt-display);
+	letter-spacing: var(--ls-display);
+	line-height: 1.15;
+	color: var(--c-ink);
+}
+
+a {
+	color: var(--c-link);
+	text-underline-offset: 3px;
+}
+
+.wp-block-button__link {
+	background: var(--c-accent);
+	color: var(--c-on-accent);
+	border-radius: var(--radius-btn);
+	font-weight: 600;
+}
+
+blockquote {
+	border-left: 4px solid var(--c-accent);
+	padding-left: 1.25rem;
+	margin-inline: 0;
+}
+
+table {
+	border-collapse: collapse;
+}
+
+th,
+td {
+	border-bottom: 1px solid var(--c-line);
+	padding: 0.625rem 0.75rem;
+}

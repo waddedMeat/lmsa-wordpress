@@ -1,0 +1,139 @@
+/* Event rules list in the Customizer. */
+
+.lmsa-rules-list {
+	list-style: none;
+	margin: 10px 0 0;
+	padding: 0;
+}
+
+.lmsa-rules-row {
+	margin: 0 0 10px;
+	padding: 8px 10px 10px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+}
+
+.lmsa-rules-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 4px;
+}
+
+.lmsa-rules-num {
+	font-weight: 600;
+}
+
+.lmsa-rules-tools {
+	display: flex;
+	gap: 2px;
+}
+
+.lmsa-rules-tools .button-link {
+	min-width: 28px;
+	min-height: 28px;
+	border-radius: 3px;
+	font-size: 15px;
+	line-height: 1;
+	text-decoration: none;
+}
+
+.lmsa-rules-tools .button-link:hover:not(:disabled) {
+	background: #f0f0f1;
+}
+
+.lmsa-rules-tools .button-link:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+
+.lmsa-rules-label {
+	display: block;
+	margin: 6px 0 2px;
+	font-size: 12px;
+	color: #50575e;
+}
+
+.lmsa-rules-row input,
+.lmsa-rules-row select,
+.lmsa-rules-test input {
+	width: 100%;
+	max-width: 100%;
+}
+
+.lmsa-rules-pattern.is-regex {
+	font-family: ui-monospace, Menlo, Consolas, monospace;
+	font-size: 12px;
+}
+
+.lmsa-rules-pattern[aria-invalid="true"] {
+	border-color: #d63638;
+	box-shadow: 0 0 0 1px #d63638;
+}
+
+.lmsa-rules-error {
+	margin: 4px 0 0;
+	color: #d63638;
+	font-size: 12px;
+}
+
+.lmsa-rules-add {
+	margin-top: 2px;
+}
+
+.lmsa-rules-test {
+	margin-top: 16px;
+	padding-top: 12px;
+	border-top: 1px solid #dcdcde;
+}
+
+.lmsa-rules-result {
+	margin: 6px 0 0;
+	font-size: 12px;
+	color: #00712e;
+	word-break: break-word;
+}
+
+.lmsa-rules-result .is-miss {
+	color: #50575e;
+}
+
+.lmsa-rules-check {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 8px 0 2px;
+	font-size: 12px;
+}
+
+.lmsa-rules-check input[type="checkbox"] {
+	width: auto;
+	margin: 0;
+}
+
+.lmsa-rules-error:empty,
+.lmsa-rules-error[hidden] {
+	display: none;
+}
+
+.lmsa-rules-result {
+	color: #1d2327;
+}
+
+.lmsa-rules-row.is-hide {
+	background: #f6f7f7;
+	border-style: dashed;
+}
+
+.lmsa-rules-hide {
+	font-weight: 600;
+}
+
+.lmsa-rules-hidenote {
+	margin: 4px 0 0;
+	padding: 6px 8px;
+	font-size: 12px;
+	background: #fcf9e8;
+	border-left: 3px solid #dba617;
+}
