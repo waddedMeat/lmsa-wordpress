@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'LMSA_VERSION', '1.0.0' );
+define( 'LMSA_VERSION', '1.0.1' );
 
 // Display fonts for the theme's design. A child theme can load its own on the same handle.
 const LMSA_FONTS = 'https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap';
