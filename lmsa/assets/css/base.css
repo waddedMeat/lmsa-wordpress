@@ -1439,16 +1439,46 @@ input[type="submit"]:hover {
 	padding-top: var(--space-section);
 }
 
-.conditions-widgets .widget {
+.conditions-widgets {
+	display: grid;
+	gap: var(--gap);
+}
+
+.conditions-widgets > * {
+	min-width: 0;
+}
+
+/* The weather map fills its card edge to edge, wherever it is placed: as the map widget
+   itself, or as a map block inside a block widget, even in a Group set to a row.
+   Any other widget keeps the normal card padding. */
+.widget.weather-map-widget {
 	padding: 0;
 	overflow: hidden;
 }
 
-.conditions-widgets iframe {
-	display: block;
+/* Separate rule: a browser without :has() drops only this one. */
+.widget:has(.weather-map-widget) {
+	padding: 0;
+	overflow: hidden;
+}
+
+.weather-map-widget {
 	width: 100%;
-	height: clamp(20rem, 50vh, 28rem) !important;
+}
+
+.is-layout-flex > .weather-map-widget {
+	flex: 1 1 100%;
+	min-width: 0;
+}
+
+.weather-map-widget iframe {
+	display: block;
+	width: 100% !important; /* the map widget sets its own width inline */
 	border: 0;
+}
+
+.conditions-widgets .weather-map-widget iframe {
+	height: clamp(20rem, 50vh, 28rem) !important;
 }
 
 .widget iframe {
@@ -1542,6 +1572,12 @@ input[type="submit"]:hover {
 
 .section-nav {
 	padding: 1.25rem;
+}
+
+/* Widgets saved without a title still print an empty heading. */
+.widget-title:empty,
+.widgettitle:empty {
+	display: none;
 }
 
 .section-nav-title,
@@ -1901,6 +1937,21 @@ label {
 
 .entry-content table[border="0"] td {
 	text-align: inherit;
+}
+
+/* Blocks in a Group set to a row can shrink to fit (otherwise wide content, such as a
+   fixed-width gallery slideshow, makes narrow screens scroll sideways). */
+.entry-content .is-layout-flex > * {
+	min-width: 0;
+}
+
+.entry-content .ngg-slideshow {
+	max-width: 100%;
+}
+
+.entry-content .ngg-slideshow img {
+	max-width: 100%;
+	height: auto;
 }
 
 /* Embeds: calendars, maps and videos fill the column. */
