@@ -4,6 +4,7 @@
  * Description: Site-wide notices for race cancellations and urgent club news. Add them under Notices (or from the Dashboard), set an optional link and an end date, and they disappear by themselves. Works with any theme.
  * Version: 1.0.1
  * Requires at least: 6.5
+ * Tested up to: 7.1
  * Requires PHP: 8.1
  * Author: Lake Monroe Sailing Association
  * License: GPL-2.0-or-later

@@ -93,6 +93,7 @@ if ( ! class_exists( 'LMSA_GitHub_Updater' ) ) :
 				'package'      => $release['package'],
 				'requires'     => $plugin_data['RequiresWP'] ?? '',
 				'requires_php' => $plugin_data['RequiresPHP'] ?? '',
+				'tested'       => self::tested( WP_PLUGIN_DIR . '/' . $plugin_file ),
 			);
 		}
 
@@ -149,15 +150,85 @@ if ( ! class_exists( 'LMSA_GitHub_Updater' ) ) :
 					'homepage'      => $release['url'],
 					'requires'      => $data['RequiresWP'],
 					'requires_php'  => $data['RequiresPHP'],
+					'tested'        => self::tested( WP_PLUGIN_DIR . '/' . $id ),
 					'last_updated'  => $release['date'],
 					'download_link' => $release['package'],
 					'sections'      => array(
 						'description' => esc_html( $data['Description'] ),
-						'changelog'   => '<pre style="white-space:pre-wrap">' . esc_html( $release['notes'] ) . '</pre>',
+						'changelog'   => self::notes_html( $release['notes'] ),
 					),
 				);
 			}
 			return $result;
+		}
+
+		/**
+		 * The "Tested up to" header of an installed plugin or theme file.
+		 *
+		 * Like wordpress.org, a major.minor value ("7.1") counts for every point release of that
+		 * version: WordPress compares it with its exact version (7.1.4) and would otherwise report
+		 * the update as not tested.
+		 *
+		 * @param string $file Main plugin file or theme style.css.
+		 * @return string
+		 */
+		private static function tested( $file ) {
+			$tested  = trim( (string) get_file_data( $file, array( 'tested' => 'Tested up to' ) )['tested'] );
+			$current = (string) get_bloginfo( 'version' );
+			if ( preg_match( '/^\d+\.\d+$/', $tested ) && ( $current === $tested || str_starts_with( $current, $tested . '.' ) ) ) {
+				return $current;
+			}
+			return $tested;
+		}
+
+		/**
+		 * Release notes (GitHub Markdown) as simple HTML for the "View details" changelog:
+		 * headings, bullet lists, bold, inline code and links. Anything else stays plain text.
+		 *
+		 * @param string $markdown Release notes.
+		 * @return string
+		 */
+		private static function notes_html( $markdown ) {
+			$link = static function ( $url, $text ) {
+				return '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . $text . '</a>';
+			};
+			$inline = static function ( $text ) use ( $link ) {
+				$parts = preg_split( '/(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>()]+)/', $text, -1, PREG_SPLIT_DELIM_CAPTURE );
+				$html  = '';
+				foreach ( $parts as $i => $part ) {
+					if ( 0 === $i % 2 ) {
+						$part = esc_html( $part );
+						$part = preg_replace( '/\*\*(.+?)\*\*/', '<strong>$1</strong>', $part );
+						$html .= preg_replace( '/`([^`]+)`/', '<code>$1</code>', $part );
+					} elseif ( preg_match( '/^\[([^\]]+)\]\((.+)\)$/', $part, $m ) ) {
+						$html .= $link( $m[2], esc_html( $m[1] ) );
+					} else {
+						$html .= $link( $part, esc_html( $part ) );
+					}
+				}
+				return $html;
+			};
+
+			$html    = '';
+			$in_list = false;
+			foreach ( preg_split( '/\R/', trim( (string) $markdown ) ) as $line ) {
+				$line    = rtrim( $line );
+				$is_item = (bool) preg_match( '/^\s*[*-]\s+(.*)$/', $line, $item );
+				if ( $in_list && ! $is_item ) {
+					$html   .= '</ul>';
+					$in_list = false;
+				}
+				if ( $is_item ) {
+					$html   .= ( $in_list ? '' : '<ul>' ) . '<li>' . $inline( $item[1] ) . '</li>';
+					$in_list = true;
+				} elseif ( preg_match( '/^#{1,6}\s+(.*)$/', $line, $h ) ) {
+					$html .= '<h4>' . $inline( $h[1] ) . '</h4>';
+				} elseif ( '' !== $line ) {
+					$html .= '<p>' . $inline( $line ) . '</p>';
+				}
+			}
+			$html .= $in_list ? '</ul>' : '';
+			return '' !== $html ? $html : '<p>' . esc_html__( 'No release notes.', 'lmsa' ) . '</p>';
 		}
 
 		/**
