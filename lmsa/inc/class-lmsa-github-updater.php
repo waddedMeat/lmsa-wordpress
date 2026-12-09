@@ -5,7 +5,8 @@
  * The plugin or theme names its repository in an "Update URI: https://github.com/OWNER/REPO" header.
  * WordPress then asks the update_plugins_github.com / update_themes_github.com filters for updates
  * instead of wordpress.org. This class answers from the repository's latest release, which must have
- * a tag like v1.2.0 and an attached zip named after the folder (lmsa.zip, lmsa-notices.zip).
+ * a tag like v1.2.0 and an attached zip named FOLDER-theme.zip or FOLDER-plugin.zip
+ * (lmsa-theme.zip, lmsa-notices-plugin.zip). The folder inside the zip is the plain folder name.
  *
  * For a private repository, define a read-only token in wp-config.php:
  *     define( 'LMSA_GITHUB_TOKEN', 'github_pat_...' );
@@ -55,7 +56,7 @@ if ( ! class_exists( 'LMSA_GitHub_Updater' ) ) :
 			self::$items[ $id ]   = array(
 				'type'  => $type,
 				'repo'  => $m[1],
-				'asset' => $folder . '.zip',
+				'asset' => $folder . ( 'plugin' === $type ? '-plugin' : '-theme' ) . '.zip',
 			);
 
 			if ( self::$hooked ) {

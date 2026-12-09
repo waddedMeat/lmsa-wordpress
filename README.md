@@ -5,13 +5,13 @@ Code for flalmsa.org, the Lake Monroe Sailing Association site.
 - `lmsa/`: the **LMSA** theme. See `lmsa/README.md`.
 - `lmsa-notices/`: the **LMSA Notices** plugin, which runs the site-wide notice bar.
 
-Both require WordPress 6.5+ and PHP 8.1+. GitHub checks every push on PHP 8.1, 8.2 and 8.3. Each release has `lmsa.zip` and `lmsa-notices.zip` attached.
+Both require WordPress 6.5+ and PHP 8.1+. GitHub checks every push on PHP 8.1, 8.2 and 8.3. Each release has `lmsa-theme.zip` and `lmsa-notices-plugin.zip` attached.
 
 ## Installing on a site (first time)
 
-1. Open the latest release on GitHub (**Releases** in the repository sidebar) and download `lmsa.zip` and `lmsa-notices.zip`.
-2. In wp-admin, go to **Plugins › Add New › Upload Plugin**, choose `lmsa-notices.zip`, then click **Install Now** and **Activate**.
-3. Go to **Appearance › Themes › Add New › Upload Theme**, choose `lmsa.zip`, then click **Install Now** and **Activate**.
+1. Open the latest release on GitHub (**Releases** in the repository sidebar) and download `lmsa-theme.zip` and `lmsa-notices-plugin.zip`.
+2. In wp-admin, go to **Plugins › Add New › Upload Plugin**, choose `lmsa-notices-plugin.zip`, then click **Install Now** and **Activate**.
+3. Go to **Appearance › Themes › Add New › Upload Theme**, choose `lmsa-theme.zip`, then click **Install Now** and **Activate**.
 4. Set the main menu under **Appearance › Menus** ("Main menu" location), then fill in **Appearance › Customize › LMSA Site Content**.
 5. **Private repository only:** WordPress needs a token to see updates. On GitHub, create a fine-grained personal access token (**Settings › Developer settings › Fine-grained tokens**). Limit it to this repository, with **Contents: Read-only** permission. Then add it to the site's `wp-config.php`, above the "That's all, stop editing" line:
 

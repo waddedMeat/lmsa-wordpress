@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publish a new version of the LMSA theme and LMSA Notices plugin: scripts/release.sh 1.2.0
 # Sets the version in both, commits, tags v1.2.0 and pushes. GitHub Actions then checks the code
-# on PHP 8.1–8.3 and publishes a release with lmsa.zip and lmsa-notices.zip attached, which sites
+# on PHP 8.1–8.3 and publishes a release with lmsa-theme.zip and lmsa-notices-plugin.zip attached, which sites
 # pick up in Dashboard › Updates.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -29,7 +29,10 @@ sed -i -E "s/^define\( 'LMSA_VERSION', '[^']+' \);/define( 'LMSA_VERSION', '$ver
 sed -i -E "s/^ \* Version:.*/ * Version: $version/" lmsa-notices/lmsa-notices.php
 scripts/check-versions.sh "$version"
 
-git commit -qam "Release v$version"
+# Nothing to commit when the code already carries this version (e.g. the first release).
+if [ -n "$(git status --porcelain)" ]; then
+  git commit -qam "Release v$version"
+fi
 git tag -a "v$version" -m "v$version"
 git push origin main "v$version"
 echo "Pushed v$version. The release appears at $(gh repo view --json url -q .url 2>/dev/null || echo 'GitHub')/releases once the checks pass."
