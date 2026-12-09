@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="LMSA Notices">
+  <rect width="256" height="256" rx="52" fill="#0e2a47"/>
+  <!-- megaphone -->
+  <rect x="46" y="104" width="30" height="48" rx="8" fill="#ffffff"/>
+  <path d="M76 106 L150 68 Q158 64 158 73 L158 183 Q158 192 150 188 L76 150 Z" fill="#ffffff"/>
+  <path d="M84 154 L106 162 L114 196 Q116 206 106 206 L98 206 Q90 206 88 198 Z" fill="#ffffff"/>
+  <!-- sound waves -->
+  <path d="M182 100 Q198 128 182 156" fill="none" stroke="#f08a4b" stroke-width="14" stroke-linecap="round"/>
+  <path d="M204 78 Q234 128 204 178" fill="none" stroke="#c2410c" stroke-width="14" stroke-linecap="round"/>
+</svg>

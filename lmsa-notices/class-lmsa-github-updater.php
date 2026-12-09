@@ -67,6 +67,23 @@ if ( ! class_exists( 'LMSA_GitHub_Updater' ) ) :
 			add_filter( 'update_themes_github.com', array( __CLASS__, 'theme_update' ), 10, 3 );
 			add_filter( 'plugins_api', array( __CLASS__, 'plugin_info' ), 10, 3 );
 			add_filter( 'upgrader_pre_download', array( __CLASS__, 'download' ), 10, 2 );
+			// Before core's own plugin/theme checks on the same hook (priority 10).
+			add_action( 'load-update-core.php', array( __CLASS__, 'force_check' ), 1 );
+		}
+
+		/**
+		 * Make "Check again" in Dashboard › Updates check plugins and themes too.
+		 *
+		 * Core's force-check only covers WordPress itself; plugins and themes are skipped when
+		 * they were checked less than a minute ago, e.g. by loading the Updates screen just before.
+		 * Clearing the last results makes core check them now, and latest() skips its cache.
+		 */
+		public static function force_check() {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only flag set by core's "Check again" link.
+			if ( isset( $_GET['force-check'] ) && current_user_can( 'update_plugins' ) ) {
+				delete_site_transient( 'update_plugins' );
+				delete_site_transient( 'update_themes' );
+			}
 		}
 
 		/**
@@ -94,7 +111,7 @@ if ( ! class_exists( 'LMSA_GitHub_Updater' ) ) :
 				'requires'     => $plugin_data['RequiresWP'] ?? '',
 				'requires_php' => $plugin_data['RequiresPHP'] ?? '',
 				'tested'       => self::tested( WP_PLUGIN_DIR . '/' . $plugin_file ),
-			);
+			) + self::images( $plugin_file );
 		}
 
 		/**
@@ -153,6 +170,8 @@ if ( ! class_exists( 'LMSA_GitHub_Updater' ) ) :
 					'tested'        => self::tested( WP_PLUGIN_DIR . '/' . $id ),
 					'last_updated'  => $release['date'],
 					'download_link' => $release['package'],
+					'icons'         => self::images( $id )['icons'] ?? array(),
+					'banners'       => self::images( $id )['banners'] ?? array(),
 					'sections'      => array(
 						'description' => esc_html( $data['Description'] ),
 						'changelog'   => self::notes_html( $release['notes'] ),
@@ -160,6 +179,38 @@ if ( ! class_exists( 'LMSA_GitHub_Updater' ) ) :
 				);
 			}
 			return $result;
+		}
+
+		/**
+		 * Icon and banner for a plugin, from image files in its assets/ folder (any that exist).
+		 * WordPress shows the icon in Dashboard › Updates and the banner in "View details",
+		 * the way it does for plugins from wordpress.org.
+		 *
+		 * @param string $plugin_file Plugin basename.
+		 * @return array{icons?: array<string, string>, banners?: array<string, string>}
+		 */
+		private static function images( $plugin_file ) {
+			$files = array(
+				'icons'   => array(
+					'svg' => 'icon.svg',
+					'2x'  => 'icon-256x256.png',
+					'1x'  => 'icon-128x128.png',
+				),
+				'banners' => array(
+					'low'  => 'banner-772x250.jpg',
+					'high' => 'banner-1544x500.jpg',
+				),
+			);
+			$main   = WP_PLUGIN_DIR . '/' . $plugin_file;
+			$images = array();
+			foreach ( $files as $kind => $set ) {
+				foreach ( $set as $size => $name ) {
+					if ( file_exists( dirname( $main ) . '/assets/' . $name ) ) {
+						$images[ $kind ][ $size ] = plugins_url( 'assets/' . $name, $main );
+					}
+				}
+			}
+			return $images;
 		}
 
 		/**
