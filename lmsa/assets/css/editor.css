@@ -71,3 +71,28 @@ td {
 	border-bottom: 1px solid var(--c-line);
 	padding: 0.625rem 0.75rem;
 }
+
+.wp-block-table th,
+.wp-block-table td {
+	border: 1px solid var(--c-line);
+	vertical-align: top;
+}
+
+/* Left-align like the site, unless a column alignment was chosen. */
+.wp-block-table th:not([class*="has-text-align-"]),
+.wp-block-table td:not([class*="has-text-align-"]) {
+	text-align: left;
+}
+
+.wp-block-table th {
+	font-weight: 700;
+	background: var(--c-surface);
+}
+
+.wp-block-table thead {
+	border-bottom: 2px solid var(--c-line);
+}
+
+.wp-block-table tfoot {
+	border-top: 2px solid var(--c-line);
+}

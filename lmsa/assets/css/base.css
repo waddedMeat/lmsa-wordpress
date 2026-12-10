@@ -1927,6 +1927,29 @@ label {
 	background: var(--c-surface);
 }
 
+/* WordPress's table block draws dark lines on every side of each cell; use the same light line all round. */
+.entry-content .wp-block-table th,
+.entry-content .wp-block-table td {
+	border: 1px solid var(--c-line);
+}
+
+/* Column alignment chosen in the editor wins over the left alignment above. */
+.entry-content :is(th, td).has-text-align-center {
+	text-align: center;
+}
+
+.entry-content :is(th, td).has-text-align-right {
+	text-align: right;
+}
+
+.entry-content .wp-block-table thead {
+	border-bottom: 2px solid var(--c-line);
+}
+
+.entry-content .wp-block-table tfoot {
+	border-top: 2px solid var(--c-line);
+}
+
 /* Layout tables from the old theme (no borders, centered content) read better without rules. */
 .entry-content table[border="0"] td,
 .entry-content table[border="0"] th {
@@ -1943,6 +1966,12 @@ label {
    fixed-width gallery slideshow, makes narrow screens scroll sideways). */
 .entry-content .is-layout-flex > * {
 	min-width: 0;
+}
+
+/* Embeds that size themselves to their container (such as a Jotform form) fill the row
+   instead of collapsing to a sliver. Separate rule: a browser without :has() drops only this one. */
+.entry-content .is-layout-flex > :has(> iframe) {
+	flex: 1 1 100%;
 }
 
 .entry-content .ngg-slideshow {

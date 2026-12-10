@@ -151,8 +151,7 @@ function lmsa_customize_register( $wp_customize ) {
 	$add( 'hero_heading', 'lmsa_hero', __( 'Heading', 'lmsa' ) );
 	$add( 'hero_text', 'lmsa_hero', __( 'Intro text', 'lmsa' ), 'textarea' );
 	$add( 'hero_image', 'lmsa_hero', __( 'Main photo', 'lmsa' ), 'image', array( 'description' => __( 'A wide, landscape photo of at least 2000 px.', 'lmsa' ) ) );
-	$add( 'hero_image_2', 'lmsa_hero', __( 'Second photo', 'lmsa' ), 'image', array( 'description' => __( 'Used by designs that show more than one photo.', 'lmsa' ) ) );
-	$add( 'hero_image_3', 'lmsa_hero', __( 'Third photo', 'lmsa' ), 'image' );
+	$add( 'hero_image_2', 'lmsa_hero', __( 'Second photo', 'lmsa' ), 'image', array( 'description' => __( 'Shown in the About section on the home page. If empty, the main photo is used.', 'lmsa' ) ) );
 	$add( 'cta1_label', 'lmsa_hero', __( 'First button label', 'lmsa' ) );
 	$add( 'cta1_url', 'lmsa_hero', __( 'First button link', 'lmsa' ), 'url' );
 	$add( 'cta2_label', 'lmsa_hero', __( 'Second button label', 'lmsa' ) );

@@ -134,7 +134,7 @@ function lmsa_hero_buttons( $second_class = 'button button--secondary' ) {
 /**
  * Image from a Customizer image setting, or a labelled placeholder.
  *
- * @param string $key     Setting key (hero_image, hero_image_2, hero_image_3).
+ * @param string $key     Setting key (hero_image, hero_image_2).
  * @param string $size    Image size.
  * @param string $class   Class for the wrapper.
  * @param string $loading "eager" for the first hero image.

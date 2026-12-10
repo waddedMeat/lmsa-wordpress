@@ -22,7 +22,6 @@ function lmsa_option_defaults() {
 		'hero_text'     => __( 'Central Florida’s community sailing club since 1985: weekly racing, annual regattas and a crew finder for sailors of every level.', 'lmsa' ),
 		'hero_image'    => 0,
 		'hero_image_2'  => 0,
-		'hero_image_3'  => 0,
 		'cta1_label'    => __( 'See race schedule', 'lmsa' ),
 		'cta1_url'      => '/regattas-and-races/',
 		'cta2_label'    => __( 'Join LMSA', 'lmsa' ),

@@ -95,6 +95,36 @@ function lmsa_notice_type_key( $type ) {
 }
 
 /**
+ * A stored "Hide after" value as "Y-m-d H:i" in the site's time zone, or "" for none.
+ *
+ * Notices saved before 1.0.2 store a date only ("Y-m-d"), meaning the end of that day.
+ *
+ * @param mixed $until Stored or submitted value ("Y-m-d", "Y-m-d H:i" or "Y-m-dTH:i").
+ * @return string
+ */
+function lmsa_notice_until( $until ) {
+	$until = is_string( $until ) ? trim( $until ) : '';
+	if ( preg_match( '/^(\d{4}-\d{2}-\d{2})$/', $until, $m ) ) {
+		return $m[1] . ' 23:59';
+	}
+	if ( preg_match( '/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/', $until, $m ) ) {
+		return $m[1] . ' ' . $m[2];
+	}
+	return '';
+}
+
+/**
+ * Whether a notice's "Hide after" time has passed.
+ *
+ * @param mixed $until Stored value.
+ * @return bool
+ */
+function lmsa_notice_ended( $until ) {
+	$until = lmsa_notice_until( $until );
+	return '' !== $until && $until < current_time( 'Y-m-d H:i' );
+}
+
+/**
  * Register the Notice content type and its fields.
  */
 function lmsa_notices_register() {
@@ -149,7 +179,7 @@ add_action( 'init', 'lmsa_notices_register' );
  * Notices showing right now, newest first.
  *
  * A notice shows from its publish date (schedule it for later with the usual Publish box)
- * until the end of its "Hide after" date. With no date it shows until it's removed.
+ * until its "Hide after" time. With none it shows until it's removed.
  *
  * @return array[] Each: id, message, url, label, urgent.
  */
@@ -159,7 +189,8 @@ function lmsa_get_notices() {
 		array(
 			'post_type'        => LMSA_NOTICE_TYPE,
 			'post_status'      => 'publish',
-			'posts_per_page'   => 5,
+			'has_password'     => false,
+			'posts_per_page'   => 10,
 			'orderby'          => 'date',
 			'order'            => 'DESC',
 			'suppress_filters' => false,
@@ -196,7 +227,16 @@ function lmsa_get_notices() {
 				'urgent'  => $types[ $type ]['urgent'],
 			);
 		},
-		$posts
+		array_slice(
+			array_filter(
+				$posts,
+				function ( $p ) {
+					return ! lmsa_notice_ended( get_post_meta( $p->ID, '_lmsa_notice_until', true ) );
+				}
+			),
+			0,
+			5
+		)
 	);
 }
 
@@ -205,11 +245,10 @@ function lmsa_get_notices() {
  */
 function lmsa_notices_render() {
 	$notices = lmsa_get_notices();
-	if ( ! $notices ) {
-		return;
-	}
+	// Printed even when empty (hidden), so the live update script has a place to add notices
+	// that were posted after this page was cached.
 	?>
-	<div class="notice-bar lmsa-notices" role="region" aria-label="<?php esc_attr_e( 'Club notices', 'lmsa-notices' ); ?>">
+	<div class="notice-bar lmsa-notices" role="region" aria-label="<?php esc_attr_e( 'Club notices', 'lmsa-notices' ); ?>"<?php echo $notices ? '' : ' hidden'; ?>>
 		<?php foreach ( $notices as $n ) : ?>
 			<div class="notice-bar-item<?php echo $n['urgent'] ? ' is-urgent' : ''; ?>">
 				<div class="wrap notice-bar-inner">
@@ -236,6 +275,275 @@ function lmsa_notices_fallback() {
 	lmsa_notices_render();
 }
 add_action( 'wp_body_open', 'lmsa_notices_fallback', 5 );
+
+/* ---------- Live updates for cached pages ---------- */
+
+/*
+ * The site's pages can be cached for weeks (by the host's CDN and by browsers), so the notice
+ * bar in a cached page can be out of date. WordPress keeps a small static file listing the
+ * live and scheduled notices, rewritten whenever a notice changes. A short script in each page
+ * reads it (the web server sends it without running WordPress) and updates the bar. If the
+ * file can't be read, the bar stays as the page delivered it.
+ */
+
+/**
+ * Where the notices file lives: uploads/lmsa-notices/notices.json.
+ *
+ * @return array{dir: string, file: string, url: string}|null Null if uploads aren't available.
+ */
+function lmsa_notices_feed_location() {
+	$uploads = wp_upload_dir( null, false );
+	if ( ! empty( $uploads['error'] ) ) {
+		return null;
+	}
+	$dir = trailingslashit( $uploads['basedir'] ) . 'lmsa-notices';
+	return array(
+		'dir'  => $dir,
+		'file' => $dir . '/notices.json',
+		'url'  => set_url_scheme( trailingslashit( $uploads['baseurl'] ) . 'lmsa-notices/notices.json' ),
+	);
+}
+
+/**
+ * Contents of the notices file: live and scheduled notices with their start and end times.
+ *
+ * Times are Unix timestamps; "until" is the last second of the "Hide after" minute, or null.
+ *
+ * @return array
+ */
+function lmsa_notices_feed_data() {
+	$posts = get_posts(
+		array(
+			'post_type'        => LMSA_NOTICE_TYPE,
+			'post_status'      => array( 'publish', 'future' ),
+			'has_password'     => false,
+			'posts_per_page'   => 50,
+			'orderby'          => 'date',
+			'order'            => 'DESC',
+			'suppress_filters' => false,
+			'cache_results'    => false,
+		)
+	);
+	$types   = lmsa_notice_types();
+	$now     = time();
+	$notices = array();
+	foreach ( $posts as $p ) {
+		$until = lmsa_notice_until( get_post_meta( $p->ID, '_lmsa_notice_until', true ) );
+		$end   = null;
+		if ( '' !== $until ) {
+			$when = date_create_immutable_from_format( 'Y-m-d H:i', $until, wp_timezone() );
+			$end  = $when ? $when->getTimestamp() + 59 : null;
+			if ( null !== $end && $end < $now ) {
+				continue; // Already over.
+			}
+		}
+		$type      = lmsa_notice_type_key( get_post_meta( $p->ID, '_lmsa_notice_type', true ) );
+		$notices[] = array(
+			'id'      => $p->ID,
+			'message' => html_entity_decode( wp_strip_all_tags( get_the_title( $p ) ), ENT_QUOTES, 'UTF-8' ),
+			'url'     => esc_url_raw( (string) get_post_meta( $p->ID, '_lmsa_notice_url', true ) ),
+			'label'   => $types[ $type ]['label'],
+			'urgent'  => $types[ $type ]['urgent'],
+			'from'    => (int) get_post_time( 'U', true, $p ),
+			'until'   => $end,
+		);
+	}
+	return array(
+		'generated' => $now,
+		'notices'   => $notices,
+	);
+}
+
+/**
+ * Write the notices file (to a temporary file first, so readers never see half a file).
+ *
+ * @return bool Whether it was written.
+ */
+function lmsa_notices_write_feed() {
+	$loc = lmsa_notices_feed_location();
+	if ( ! $loc || ! wp_mkdir_p( $loc['dir'] ) ) {
+		return false;
+	}
+	$json = wp_json_encode( lmsa_notices_feed_data() );
+	if ( ! $json ) {
+		return false;
+	}
+	$tmp = $loc['file'] . '.' . wp_generate_password( 8, false ) . '.tmp';
+	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- a small file in uploads, written on save.
+	if ( false === file_put_contents( $tmp, $json, LOCK_EX ) ) {
+		return false;
+	}
+	// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- atomic replace.
+	if ( ! rename( $tmp, $loc['file'] ) ) {
+		wp_delete_file( $tmp );
+		return false;
+	}
+	return true;
+}
+
+/**
+ * Rewrite the file once, at the end of the request, after WordPress has finished saving
+ * and clearing its caches (several changes in one request make one write).
+ */
+function lmsa_notices_queue_feed() {
+	if ( ! has_action( 'shutdown', 'lmsa_notices_write_feed' ) ) {
+		add_action( 'shutdown', 'lmsa_notices_write_feed' );
+	}
+}
+
+/**
+ * A notice was saved (its fields included).
+ *
+ * @param int $post_id Post ID.
+ */
+function lmsa_notices_feed_on_save( $post_id ) {
+	if ( ! wp_is_post_revision( $post_id ) && ! wp_is_post_autosave( $post_id ) ) {
+		lmsa_notices_queue_feed();
+	}
+}
+add_action( 'save_post_' . LMSA_NOTICE_TYPE, 'lmsa_notices_feed_on_save', 99 );
+
+/**
+ * Status changes (trash, restore, a scheduled notice going live).
+ *
+ * @param string  $new_status New status.
+ * @param string  $old_status Old status.
+ * @param WP_Post $post       Post.
+ */
+function lmsa_notices_feed_on_status( $new_status, $old_status, $post ) {
+	if ( $new_status !== $old_status && LMSA_NOTICE_TYPE === $post->post_type ) {
+		lmsa_notices_queue_feed();
+	}
+}
+add_action( 'transition_post_status', 'lmsa_notices_feed_on_status', 10, 3 );
+
+/**
+ * Permanently deleted notices.
+ *
+ * @param int     $post_id Post ID.
+ * @param WP_Post $post    Post.
+ */
+function lmsa_notices_feed_on_delete( $post_id, $post ) {
+	if ( $post instanceof WP_Post && LMSA_NOTICE_TYPE === $post->post_type ) {
+		lmsa_notices_queue_feed();
+	}
+}
+add_action( 'deleted_post', 'lmsa_notices_feed_on_delete', 10, 2 );
+
+/**
+ * Self-repair: on any admin screen, recreate the file if it's missing, and make sure the
+ * daily refresh is scheduled.
+ */
+function lmsa_notices_feed_check() {
+	$loc = lmsa_notices_feed_location();
+	if ( $loc && ! file_exists( $loc['file'] ) ) {
+		lmsa_notices_write_feed();
+	}
+	if ( ! wp_next_scheduled( 'lmsa_notices_daily_feed' ) ) {
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'lmsa_notices_daily_feed' );
+	}
+}
+add_action( 'admin_init', 'lmsa_notices_feed_check' );
+add_action( 'lmsa_notices_daily_feed', 'lmsa_notices_write_feed' );
+
+register_activation_hook( __FILE__, 'lmsa_notices_write_feed' );
+
+/**
+ * Deactivation: stop the daily refresh.
+ */
+function lmsa_notices_deactivate() {
+	wp_clear_scheduled_hook( 'lmsa_notices_daily_feed' );
+}
+register_deactivation_hook( __FILE__, 'lmsa_notices_deactivate' );
+
+/**
+ * Uninstall: remove the notices file (the notices themselves stay in the database).
+ */
+function lmsa_notices_uninstall() {
+	wp_clear_scheduled_hook( 'lmsa_notices_daily_feed' );
+	$loc = lmsa_notices_feed_location();
+	if ( $loc ) {
+		wp_delete_file( $loc['file'] );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- our own folder, only if empty.
+		@rmdir( $loc['dir'] );
+	}
+}
+register_uninstall_hook( __FILE__, 'lmsa_notices_uninstall' );
+
+/**
+ * The script that brings the notice bar up to date on cached pages.
+ */
+function lmsa_notices_live_script() {
+	$loc = lmsa_notices_feed_location();
+	if ( ! $loc ) {
+		return;
+	}
+	$config = wp_json_encode(
+		array(
+			'url'     => $loc['url'],
+			'details' => __( 'Details', 'lmsa-notices' ),
+		),
+		JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES
+	);
+	?>
+<script>
+(function () {
+	var bar = document.querySelector('.lmsa-notices');
+	if (!bar || !window.fetch || !Array.isArray) { return; }
+	var cfg = <?php echo $config; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON with HTML characters escaped. ?>;
+	// A new address every minute, so no cache can serve a copy older than that.
+	// Same-origin cookies are sent (the browser default): some hosts and tunnels need them.
+	fetch(cfg.url + '?m=' + Math.floor(Date.now() / 60000), { cache: 'no-store', credentials: 'same-origin' })
+		.then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); })
+		.then(function (data) {
+			if (!data || !Array.isArray(data.notices)) { return; }
+			var now = Date.now() / 1000;
+			var list = data.notices.filter(function (n) {
+				return n && typeof n.message === 'string' && (!n.from || n.from <= now) && (n.until == null || now <= n.until);
+			}).slice(0, 5);
+			var key = function (items) {
+				return items.map(function (i) { return [i.urgent ? 1 : 0, i.label, i.message, i.url || ''].join('|'); }).join('\n');
+			};
+			var shown = Array.prototype.map.call(bar.querySelectorAll('.notice-bar-item'), function (el) {
+				var label = el.querySelector('.notice-label'), text = el.querySelector('.notice-text'), link = el.querySelector('.notice-link');
+				return { urgent: el.classList.contains('is-urgent'), label: label ? label.textContent.replace(/:\s*$/, '') : '', message: text ? text.textContent : '', url: link ? link.getAttribute('href') : '' };
+			});
+			if (key(shown) === key(list)) { return; }
+			while (bar.firstChild) { bar.removeChild(bar.firstChild); }
+			list.forEach(function (n) {
+				var item = document.createElement('div');
+				item.className = 'notice-bar-item' + (n.urgent ? ' is-urgent' : '');
+				var inner = document.createElement('div');
+				inner.className = 'wrap notice-bar-inner';
+				var label = document.createElement('strong');
+				label.className = 'notice-label';
+				label.textContent = n.label + ':';
+				var text = document.createElement('span');
+				text.className = 'notice-text';
+				text.textContent = n.message;
+				inner.appendChild(label);
+				inner.appendChild(document.createTextNode(' '));
+				inner.appendChild(text);
+				if (n.url && /^(https?:)?\//i.test(n.url)) {
+					var link = document.createElement('a');
+					link.className = 'notice-link';
+					link.href = n.url;
+					link.textContent = cfg.details;
+					inner.appendChild(document.createTextNode(' '));
+					inner.appendChild(link);
+				}
+				item.appendChild(inner);
+				bar.appendChild(item);
+			});
+			bar.hidden = !list.length;
+			document.body.classList.toggle('has-notice', list.length > 0);
+		})
+		.catch(function () { /* Keep the bar as the page delivered it. */ });
+})();
+</script>
+	<?php
+}
+add_action( 'wp_footer', 'lmsa_notices_live_script', 20 );
 
 /* ---------- Edit screen ---------- */
 
@@ -264,7 +572,7 @@ add_action( 'add_meta_boxes', 'lmsa_notices_meta_box' );
  *
  * @param string $type  Selected type.
  * @param string $url   Link.
- * @param string $until Hide-after date.
+ * @param string $until Hide-after time.
  * @param string $id    ID prefix.
  */
 function lmsa_notices_fields( $type, $url, $until, $id = 'lmsa-notice' ) {
@@ -279,8 +587,8 @@ function lmsa_notices_fields( $type, $url, $until, $id = 'lmsa-notice' ) {
 	</p>
 	<p>
 		<label for="<?php echo esc_attr( $id ); ?>-until"><strong><?php esc_html_e( 'Hide after', 'lmsa-notices' ); ?></strong></label><br>
-		<input type="date" id="<?php echo esc_attr( $id ); ?>-until" name="lmsa_notice_until" value="<?php echo esc_attr( $until ); ?>">
-		<br><span class="description"><?php esc_html_e( 'The notice disappears at the end of this day. Leave empty to keep it until you remove it.', 'lmsa-notices' ); ?></span>
+		<input type="datetime-local" id="<?php echo esc_attr( $id ); ?>-until" name="lmsa_notice_until" value="<?php echo esc_attr( str_replace( ' ', 'T', lmsa_notice_until( $until ) ) ); ?>">
+		<br><span class="description"><?php esc_html_e( 'The notice disappears at this time. Leave empty to keep it until you remove it.', 'lmsa-notices' ); ?></span>
 	</p>
 	<p>
 		<label for="<?php echo esc_attr( $id ); ?>-url"><strong><?php esc_html_e( 'Details link (optional)', 'lmsa-notices' ); ?></strong></label><br>
@@ -302,7 +610,7 @@ function lmsa_notices_meta_box_html( $post ) {
 		(string) get_post_meta( $post->ID, '_lmsa_notice_url', true ),
 		(string) get_post_meta( $post->ID, '_lmsa_notice_until', true )
 	);
-	echo '<p class="description">' . esc_html__( 'To show it later, change “Publish immediately” in the Publish box to a date and time.', 'lmsa-notices' ) . '</p>';
+	echo '<p class="description">' . esc_html__( 'To show it later, click Edit next to the date in the Publish box and pick a date and time.', 'lmsa-notices' ) . '</p>';
 }
 
 /**
@@ -318,7 +626,7 @@ function lmsa_notices_save_fields( $post_id ) {
 	// phpcs:enable
 
 	update_post_meta( $post_id, '_lmsa_notice_type', lmsa_notice_type_key( $type ) );
-	update_post_meta( $post_id, '_lmsa_notice_until', preg_match( '/^\d{4}-\d{2}-\d{2}$/', $until ) ? $until : '' );
+	update_post_meta( $post_id, '_lmsa_notice_until', lmsa_notice_until( $until ) );
 	update_post_meta( $post_id, '_lmsa_notice_url', $url );
 }
 
@@ -372,8 +680,11 @@ function lmsa_notices_column( $col, $post_id ) {
 			if ( 'future' === $status ) {
 				esc_html_e( 'Scheduled', 'lmsa-notices' );
 			} elseif ( 'publish' !== $status ) {
-				esc_html_e( 'Draft', 'lmsa-notices' );
-			} elseif ( $until && $until < current_time( 'Y-m-d' ) ) {
+				$status_object = get_post_status_object( $status );
+				echo esc_html( $status_object ? $status_object->label : __( 'Draft', 'lmsa-notices' ) );
+			} elseif ( '' !== (string) get_post_field( 'post_password', $post_id ) ) {
+				esc_html_e( 'Hidden (password)', 'lmsa-notices' );
+			} elseif ( lmsa_notice_ended( $until ) ) {
 				esc_html_e( 'Ended', 'lmsa-notices' );
 			} else {
 				echo '<strong style="color:#008a20">' . esc_html__( 'Live', 'lmsa-notices' ) . '</strong>';
@@ -383,12 +694,115 @@ function lmsa_notices_column( $col, $post_id ) {
 			echo esc_html( lmsa_notice_types()[ lmsa_notice_type_key( get_post_meta( $post_id, '_lmsa_notice_type', true ) ) ]['label'] );
 			break;
 		case 'lmsa_until':
-			// A plain calendar date: format it in UTC so no time-zone shift can move it a day.
-			echo $until ? esc_html( wp_date( get_option( 'date_format' ), strtotime( $until . ' 12:00:00 UTC' ), new DateTimeZone( 'UTC' ) ) ) : '&mdash;';
+			$when = lmsa_notice_until( $until ) ? date_create_immutable_from_format( 'Y-m-d H:i', lmsa_notice_until( $until ), wp_timezone() ) : false;
+			/* translators: 1: date, 2: time. */
+			echo $when ? esc_html( sprintf( __( '%1$s at %2$s', 'lmsa-notices' ), wp_date( get_option( 'date_format' ), $when->getTimestamp() ), wp_date( get_option( 'time_format' ), $when->getTimestamp() ) ) ) : '&mdash;';
 			break;
 	}
 }
 add_action( 'manage_' . LMSA_NOTICE_TYPE . '_posts_custom_column', 'lmsa_notices_column', 10, 2 );
+
+/* ---------- Visibility ---------- */
+
+/**
+ * Notices list: no Quick Edit. WordPress's Quick Edit is built for posts (password, private,
+ * separate date fields) and has none of the notice fields; "Edit" opens the full notice form.
+ *
+ * @param array   $actions Row actions.
+ * @param WP_Post $post    Post.
+ * @return array
+ */
+function lmsa_notices_row_actions( $actions, $post ) {
+	if ( LMSA_NOTICE_TYPE === $post->post_type ) {
+		unset( $actions['inline hide-if-no-js'] );
+	}
+	return $actions;
+}
+add_filter( 'post_row_actions', 'lmsa_notices_row_actions', 10, 2 );
+
+/**
+ * Bulk Edit: no "Private" status for notices (WordPress 6.9+; older versions save it as a draft).
+ *
+ * @param array  $statuses  Status => label.
+ * @param string $post_type Post type of the list.
+ * @return array
+ */
+function lmsa_notices_bulk_statuses( $statuses, $post_type ) {
+	if ( LMSA_NOTICE_TYPE === $post_type ) {
+		unset( $statuses['private'] );
+	}
+	return $statuses;
+}
+add_filter( 'quick_edit_statuses', 'lmsa_notices_bulk_statuses', 10, 2 );
+
+/**
+ * Edit screen: the Publish box's date ("Publish immediately" › Edit) as one date-and-time
+ * picker. WordPress's own fields stay (hidden) and are what gets saved.
+ *
+ * @param string $hook Admin page.
+ */
+function lmsa_notices_edit_script( $hook ) {
+	if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) || LMSA_NOTICE_TYPE !== get_current_screen()->post_type ) {
+		return;
+	}
+	wp_add_inline_script(
+		'post',
+		<<<'JS'
+(function ($) {
+	var box = $('#timestampdiv');
+	var wrap = box.find('.timestamp-wrap');
+	if (!wrap.length) { return; }
+	var pad = function (n) { return ('0' + n).slice(-2); };
+	var picker = $('<input type="datetime-local" id="lmsa-show-from" required>').attr('aria-label', box.find('legend').text() || 'Date');
+	wrap.hide().after(picker);
+	var fill = function () {
+		picker.val($('#aa').val() + '-' + $('#mm').val() + '-' + pad($('#jj').val()) + 'T' + pad($('#hh').val()) + ':' + pad($('#mn').val()));
+	};
+	fill();
+	$('a.edit-timestamp').on('click', fill);
+	picker.on('input change', function () {
+		var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(this.value);
+		if (!m) { return; }
+		$('#aa').val(m[1]);
+		$('#mm').val(m[2]);
+		$('#jj').val(m[3]);
+		$('#hh').val(m[4]);
+		$('#mn').val(m[5]);
+	});
+})(jQuery);
+JS
+	);
+}
+add_action( 'admin_enqueue_scripts', 'lmsa_notices_edit_script' );
+
+/**
+ * Edit screen: hide Visibility in the Publish box (a notice is either showing or a draft).
+ */
+function lmsa_notices_edit_screen_css() {
+	$screen = get_current_screen();
+	if ( $screen && 'post' === $screen->base && LMSA_NOTICE_TYPE === $screen->post_type ) {
+		echo '<style>#visibility{display:none}</style>';
+	}
+}
+add_action( 'admin_head', 'lmsa_notices_edit_screen_css' );
+
+/**
+ * Notices are never private or password protected, whichever screen saves them. A
+ * private notice becomes a draft, so it stays off the site.
+ *
+ * @param array $data Post data about to be saved.
+ * @return array
+ */
+function lmsa_notices_no_visibility( $data ) {
+	if ( isset( $data['post_type'] ) && LMSA_NOTICE_TYPE === $data['post_type'] ) {
+		$data['post_password'] = '';
+		if ( isset( $data['post_status'] ) && 'private' === $data['post_status'] ) {
+			$data['post_status'] = 'draft';
+		}
+	}
+	return $data;
+}
+add_filter( 'wp_insert_post_data', 'lmsa_notices_no_visibility' );
 
 /* ---------- Dashboard quick post ---------- */
 
@@ -410,7 +824,7 @@ function lmsa_notices_dashboard_html() {
 	$posted   = isset( $_GET['lmsa_notice_posted'] ) ? sanitize_key( wp_unslash( $_GET['lmsa_notice_posted'] ) ) : '';
 	$messages = array(
 		'live'  => array( 'success', __( 'Notice posted. It’s showing on the site now.', 'lmsa-notices' ) ),
-		'ended' => array( 'warning', __( 'Notice saved, but its “Hide after” date has already passed, so it isn’t showing on the site. Edit it to change the date.', 'lmsa-notices' ) ),
+		'ended' => array( 'warning', __( 'Notice saved, but its “Hide after” time has already passed, so it isn’t showing on the site. Edit it to change the time.', 'lmsa-notices' ) ),
 		'empty' => array( 'error', __( 'Nothing was posted: the message was empty.', 'lmsa-notices' ) ),
 		'error' => array( 'error', __( 'The notice couldn’t be saved. Please try again.', 'lmsa-notices' ) ),
 	);
@@ -433,7 +847,7 @@ function lmsa_notices_dashboard_html() {
 			<label for="lmsa-quick-message"><strong><?php esc_html_e( 'Message', 'lmsa-notices' ); ?></strong></label><br>
 			<input type="text" id="lmsa-quick-message" name="lmsa_notice_message" class="large-text" required placeholder="<?php esc_attr_e( 'Saturday’s club race is cancelled due to high winds.', 'lmsa-notices' ); ?>">
 		</p>
-		<?php lmsa_notices_fields( lmsa_notice_default_type(), '', current_time( 'Y-m-d' ), 'lmsa-quick' ); ?>
+		<?php lmsa_notices_fields( lmsa_notice_default_type(), '', current_time( 'Y-m-d' ) . ' 23:59', 'lmsa-quick' ); ?>
 		<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Post notice', 'lmsa-notices' ); ?></button>
 			<a href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . LMSA_NOTICE_TYPE ) ); ?>" style="margin-left:8px"><?php esc_html_e( 'All notices', 'lmsa-notices' ); ?></a></p>
 	</form>
@@ -459,8 +873,9 @@ function lmsa_notices_quick_post() {
 		);
 		if ( $id && ! is_wp_error( $id ) ) {
 			lmsa_notices_save_fields( $id );
+			lmsa_notices_queue_feed();
 			$until  = (string) get_post_meta( $id, '_lmsa_notice_until', true );
-			$result = ( $until && $until < current_time( 'Y-m-d' ) ) ? 'ended' : 'live';
+			$result = lmsa_notice_ended( $until ) ? 'ended' : 'live';
 		} else {
 			$result = 'error';
 		}
