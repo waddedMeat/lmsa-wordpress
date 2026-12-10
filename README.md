@@ -31,10 +31,12 @@ You can also install a release by hand: upload the newer zip the same way as abo
 
 ## Publishing a new version
 
-Commit your changes on `main`, then run:
+Commit your changes on `main`, write the release notes in `release-notes/v1.1.0.md` (Markdown: what changed, for the people who update the site), then run:
 
 ```bash
 scripts/release.sh 1.1.0
 ```
 
-The script sets that version in the theme and the plugin, commits, tags `v1.1.0` and pushes. GitHub Actions runs the checks and then publishes the release with both zips; sites see the update within a few hours. The theme and plugin always share one version number.
+The notes are required; you can also keep them elsewhere and pass the file: `scripts/release.sh 1.1.0 ~/notes.md`. They appear on the GitHub release and in WordPress under **View details** next to the update.
+
+The script sets that version in the theme and the plugin, commits it with the notes, tags `v1.1.0` and pushes. GitHub Actions runs the checks and then publishes the release with both zips; sites see the update within a few hours. The theme and plugin always share one version number.
