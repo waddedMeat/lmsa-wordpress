@@ -2,7 +2,7 @@
 /**
  * Plugin Name: LMSA Notices
  * Description: Site-wide notices for race cancellations and urgent club news. Add them under Notices (or from the Dashboard), set an optional link and an end date, and they disappear by themselves. Works with any theme.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Requires at least: 6.5
  * Tested up to: 7.1
  * Requires PHP: 8.1
