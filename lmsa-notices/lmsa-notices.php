@@ -125,6 +125,51 @@ function lmsa_notice_ended( $until ) {
 }
 
 /**
+ * The permission needed to add, edit or remove notices. A notice shows on every page, so by
+ * default only Editors and Administrators (who can edit other people's posts) manage them;
+ * Authors and Contributors can't. Change it with the `lmsa_notices_capability` filter, e.g. to
+ * a custom capability given to chosen roles.
+ *
+ * @return string
+ */
+function lmsa_notices_capability() {
+	$cap = apply_filters( 'lmsa_notices_capability', 'edit_others_posts' );
+	return is_string( $cap ) && '' !== $cap ? $cap : 'edit_others_posts';
+}
+
+/**
+ * The notice type's capabilities: every action needs lmsa_notices_capability(). WordPress maps
+ * actions on single notices (edit_post, delete_post …) onto these.
+ *
+ * @return array<string, string>
+ */
+function lmsa_notices_capabilities() {
+	$cap = lmsa_notices_capability();
+	return array(
+		'edit_posts'             => $cap,
+		'edit_others_posts'      => $cap,
+		'edit_published_posts'   => $cap,
+		'edit_private_posts'     => $cap,
+		'publish_posts'          => $cap,
+		'delete_posts'           => $cap,
+		'delete_others_posts'    => $cap,
+		'delete_published_posts' => $cap,
+		'delete_private_posts'   => $cap,
+		'read_private_posts'     => $cap,
+		'create_posts'           => $cap,
+	);
+}
+
+/**
+ * Whether the current user can manage notices.
+ *
+ * @return bool
+ */
+function lmsa_notices_user_can() {
+	return current_user_can( lmsa_notices_capability() );
+}
+
+/**
  * Register the Notice content type and its fields.
  */
 function lmsa_notices_register() {
@@ -157,6 +202,7 @@ function lmsa_notices_register() {
 			'menu_icon'       => 'dashicons-megaphone',
 			'supports'        => array( 'title' ),
 			'capability_type' => 'post',
+			'capabilities'    => lmsa_notices_capabilities(),
 			'map_meta_cap'    => true,
 		)
 	);
@@ -168,7 +214,7 @@ function lmsa_notices_register() {
 			array(
 				'type'          => 'string',
 				'single'        => true,
-				'auth_callback' => fn() => current_user_can( 'edit_posts' ),
+				'auth_callback' => 'lmsa_notices_user_can',
 			)
 		);
 	}
@@ -810,7 +856,7 @@ add_filter( 'wp_insert_post_data', 'lmsa_notices_no_visibility' );
  * Dashboard widget: post a notice in one step.
  */
 function lmsa_notices_dashboard() {
-	if ( current_user_can( 'publish_posts' ) ) {
+	if ( lmsa_notices_user_can() ) {
 		wp_add_dashboard_widget( 'lmsa_notices_quick', __( 'Post a site notice', 'lmsa-notices' ), 'lmsa_notices_dashboard_html' );
 	}
 }
@@ -858,7 +904,7 @@ function lmsa_notices_dashboard_html() {
  * Handle the dashboard form.
  */
 function lmsa_notices_quick_post() {
-	if ( ! current_user_can( 'publish_posts' ) || ! isset( $_POST['lmsa_notice_quick_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['lmsa_notice_quick_nonce'] ) ), 'lmsa_notice_quick' ) ) {
+	if ( ! lmsa_notices_user_can() || ! isset( $_POST['lmsa_notice_quick_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['lmsa_notice_quick_nonce'] ) ), 'lmsa_notice_quick' ) ) {
 		wp_die( esc_html__( 'Sorry, you are not allowed to post notices.', 'lmsa-notices' ), 403 );
 	}
 	$message = isset( $_POST['lmsa_notice_message'] ) ? sanitize_text_field( wp_unslash( $_POST['lmsa_notice_message'] ) ) : '';
