@@ -299,6 +299,10 @@ button {
 	grid-column: 1 / -1;
 }
 
+.empty-state[hidden] {
+	display: none;
+}
+
 .stretched-link::after {
 	content: "";
 	position: absolute;

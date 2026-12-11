@@ -25,15 +25,14 @@ $next = $next ? $next[0] : null;
 	</div>
 </section>
 
-<?php if ( $next ) : ?>
-	<div class="next-strip">
-		<div class="wrap next-strip-inner">
-			<p class="next-strip-text">
-				<span class="tag tag--hot"><?php esc_html_e( 'Next up', 'lmsa' ); ?></span>
-				<strong><?php echo esc_html( $next['title'] ); ?></strong>
-				<span class="muted"><?php echo esc_html( $next['range'] ); ?></span>
-			</p>
-			<a class="text-link" href="<?php echo esc_url( lmsa_page_url( 'calendar-2' ) ); ?>"><?php esc_html_e( 'Full calendar', 'lmsa' ); ?> <?php echo lmsa_icon( 'arrow', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
-		</div>
+<?php // Always present, hidden when there's no event, so the live script (inc/live.php) can fill it in. ?>
+<div class="next-strip" data-lmsa-live="next"<?php echo $next ? lmsa_live_event_attrs( $next ) : ' hidden'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+	<div class="wrap next-strip-inner">
+		<p class="next-strip-text">
+			<span class="tag tag--hot"><?php esc_html_e( 'Next up', 'lmsa' ); ?></span>
+			<strong class="next-strip-title"><?php echo esc_html( $next['title'] ?? '' ); ?></strong>
+			<span class="muted next-strip-range"><?php echo esc_html( $next['range'] ?? '' ); ?></span>
+		</p>
+		<a class="text-link" href="<?php echo esc_url( lmsa_page_url( 'calendar-2' ) ); ?>"><?php esc_html_e( 'Full calendar', 'lmsa' ); ?> <?php echo lmsa_icon( 'arrow', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
 	</div>
-<?php endif; ?>
+</div>

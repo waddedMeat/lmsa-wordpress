@@ -2,9 +2,9 @@
 /**
  * Upcoming events from the club's public calendar feed (iCal / .ics, e.g. Google Calendar).
  *
- * The feed is fetched at most once an hour and cached. Repeating events (weekly and monthly
- * series), skipped dates and moved or cancelled single dates are handled. If the feed can't be
- * reached, the last good copy is used.
+ * The feed is fetched once an hour in the background (see live.php) and cached. Repeating
+ * events (weekly and monthly series), skipped dates and moved or cancelled single dates are
+ * handled. If the feed can't be reached, the last good copy is used.
  *
  * @package LMSA
  */
@@ -26,18 +26,43 @@ function lmsa_calendar_occurrences() {
 	if ( '' === $feed ) {
 		return null;
 	}
-	$key    = LMSA_CAL_CACHE . '_' . md5( $feed );
-	$cached = get_transient( $key );
+	$cached = get_transient( lmsa_calendar_cache_key( $feed ) );
 	if ( is_array( $cached ) ) {
 		return $cached;
 	}
 	if ( 'unavailable' === $cached ) {
 		return null;
 	}
+	return lmsa_calendar_load( $feed );
+}
 
+/**
+ * Cache key for a feed's occurrences.
+ *
+ * @param string $feed Feed URL.
+ * @return string
+ */
+function lmsa_calendar_cache_key( $feed ) {
+	return LMSA_CAL_CACHE . '_' . md5( $feed );
+}
+
+/**
+ * Fetch the feed now and cache what it holds.
+ *
+ * The cached copy lasts 90 minutes, so the hourly background refresh (see live.php) replaces it
+ * before it runs out and visitors never wait for the feed. Without that refresh, the first page
+ * view after it runs out fetches the feed, as before.
+ *
+ * @param string $feed    Feed URL.
+ * @param bool   $refresh True for the background refresh: if the feed can't be reached, keep the
+ *                        cached copy until it runs out.
+ * @return array[]|null Occurrences, or null if none could be loaded.
+ */
+function lmsa_calendar_load( $feed, $refresh = false ) {
+	$key    = lmsa_calendar_cache_key( $feed );
 	$events = lmsa_calendar_fetch( $feed );
 	if ( is_array( $events ) ) {
-		set_transient( $key, $events, HOUR_IN_SECONDS );
+		set_transient( $key, $events, 90 * MINUTE_IN_SECONDS );
 		update_option(
 			LMSA_CAL_LAST_GOOD,
 			array(
@@ -50,11 +75,28 @@ function lmsa_calendar_occurrences() {
 		return $events;
 	}
 
+	if ( $refresh ) {
+		$cached = get_transient( $key );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+	}
+
 	// Feed unavailable: use the last good copy, and wait 10 minutes before trying again.
 	$last   = get_option( LMSA_CAL_LAST_GOOD );
 	$events = ( is_array( $last ) && ( $last['feed'] ?? '' ) === $feed ) ? $last['events'] : null;
 	set_transient( $key, $events ?? 'unavailable', 10 * MINUTE_IN_SECONDS );
 	return $events;
+}
+
+/**
+ * Background refresh: fetch the feed whether or not the cached copy has run out.
+ */
+function lmsa_calendar_refresh() {
+	$feed = trim( (string) lmsa_opt( 'calendar_feed' ) );
+	if ( '' !== $feed ) {
+		lmsa_calendar_load( $feed, true );
+	}
 }
 
 /**
@@ -730,7 +772,7 @@ function lmsa_calendar_classify( $o ) {
  */
 function lmsa_calendar_flush() {
 	global $wpdb;
-	delete_transient( LMSA_CAL_CACHE . '_' . md5( trim( (string) lmsa_opt( 'calendar_feed' ) ) ) );
+	delete_transient( lmsa_calendar_cache_key( trim( (string) lmsa_opt( 'calendar_feed' ) ) ) );
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", '_transient_' . LMSA_CAL_CACHE . '%', '_transient_timeout_' . LMSA_CAL_CACHE . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	if ( function_exists( 'wp_cache_supports' ) && wp_cache_supports( 'flush_group' ) ) {
 		wp_cache_flush_group( 'transient' );

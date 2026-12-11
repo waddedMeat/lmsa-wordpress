@@ -310,7 +310,7 @@ function lmsa_quick_links() {
  */
 function lmsa_event_card( $event ) {
 	?>
-	<article class="event-card<?php echo $event['is_regatta'] ? ' is-regatta' : ''; ?>">
+	<article class="event-card<?php echo $event['is_regatta'] ? ' is-regatta' : ''; ?>"<?php echo lmsa_live_event_attrs( $event ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 		<div class="event-top">
 			<time class="date-box" datetime="<?php echo esc_attr( $event['start'] ); ?>">
 				<span class="date-box-month"><?php echo esc_html( $event['month'] ); ?></span>
@@ -354,11 +354,12 @@ function lmsa_results_list( $limit = 4 ) {
 	echo '<ul class="result-list">';
 	foreach ( $results as $r ) {
 		printf(
-			'<li><a href="%1$s"><span>%2$s</span>%3$s%4$s</a></li>',
+			'<li data-live-id="%5$s"><a href="%1$s"><span>%2$s</span>%3$s%4$s</a></li>',
 			esc_url( $r['url'] ),
 			esc_html( $r['title'] ),
 			$r['is_pdf'] ? '<span class="result-type">PDF</span>' : '',
-			lmsa_icon( $r['is_pdf'] ? 'download' : 'arrow', 18 ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			lmsa_icon( $r['is_pdf'] ? 'download' : 'arrow', 18 ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			esc_attr( lmsa_live_result( $r )['id'] )
 		);
 	}
 	echo '</ul>';

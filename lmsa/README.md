@@ -18,6 +18,7 @@ Everything else comes from existing WordPress content:
 - **Main menu**: Appearance › Menus, "Main menu" location. Two levels; submenus become dropdowns.
 - **"From the club"**: the home page's own content, edited in the block editor.
 - **Latest results**: the newest links on the Racing Results page, read automatically.
+- **Saved copies of the home page**: the host's CDN and browsers can keep a page for weeks, so the home page's "Next up" strip, event cards and latest results update themselves. WordPress refreshes `uploads/lmsa/home.json` every hour (and when the calendar settings or a page are saved), and a small script in the home page reads it; past events are hidden even if the file can't be read. See `inc/live.php`.
 - **"In this section"**: built from page parents (Page › Attributes › Parent).
 - **Footer links**: the main menu's sections, unless a menu is assigned to "Footer menu".
 - **Logo**: the club badge comes from the **Site Icon** (Settings › General, or Customize › Site Identity), shown as a circle in the header and footer. Setting a **Logo** in Customize › Site Identity overrides it. With neither set, a flag mark is shown.
@@ -27,4 +28,4 @@ Everything else comes from existing WordPress content:
 
 The look comes from the `:root` block of tokens (colors, fonts, corner radius, shadows) at the top of `assets/css/base.css`, which everything else is built from, plus a few finishing rules in `style.css`. The fonts are set by `LMSA_FONTS` in `functions.php`. The home-page hero is `template-parts/hero.php`; the other home sections are in `template-parts/front/` and can be reordered with the `lmsa_front_sections` filter.
 
-A child design's `style.css` replaces this theme's `style.css` (base.css still loads) and starts with its own `:root` tokens; its fonts are enqueued as `lmsa-fonts` at priority 5 on `wp_enqueue_scripts`, and its own `template-parts/hero.php` overrides the hero.
+A child design's `style.css` replaces this theme's `style.css` (base.css still loads) and starts with its own `:root` tokens; its fonts are enqueued as `lmsa-fonts` at priority 5 on `wp_enqueue_scripts`, and its own `template-parts/hero.php` overrides the hero. To keep the "Next up" strip updating on saved pages, a custom hero keeps the `data-lmsa-live="next"` element with its `.next-strip-title` and `.next-strip-range` children (see the default hero).

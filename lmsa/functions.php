@@ -14,6 +14,7 @@ const LMSA_FONTS = 'https://fonts.googleapis.com/css2?family=Archivo:wght@600;70
 
 require get_template_directory() . '/inc/options.php';
 require get_template_directory() . '/inc/calendar.php';
+require get_template_directory() . '/inc/live.php';
 require get_template_directory() . '/inc/customizer.php';
 require get_template_directory() . '/inc/template-tags.php';
 require get_template_directory() . '/inc/class-lmsa-github-updater.php';
