@@ -1,6 +1,6 @@
 /*
- * Block editor styles. The active design's style.css is loaded after this file and supplies the tokens;
- * these defaults cover the parent theme on its own.
+ * Block editor styles: page content looks as it does on the site.
+ * The variables repeat the ones in theme.css that content uses.
  */
 
 :root {

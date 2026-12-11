@@ -133,7 +133,7 @@ function lmsa_customize_register( $wp_customize ) {
 		'lmsa_content',
 		array(
 			'title'       => __( 'LMSA Site Content', 'lmsa' ),
-			'description' => __( 'These settings are shared by all five LMSA designs, so switching designs keeps your content. Links can be full URLs or site paths such as /membership/.', 'lmsa' ),
+			'description' => __( 'Text, photos, links and the event calendar for the site. Links can be full URLs or site paths such as /membership/.', 'lmsa' ),
 			'priority'    => 25,
 		)
 	);

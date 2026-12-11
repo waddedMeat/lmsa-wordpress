@@ -6,7 +6,7 @@ The flalmsa.org theme: navy and signal orange, a full-width race photo at the to
 
 **Appearance › Customize › LMSA Site Content** holds everything the theme adds:
 
-- **Home page: top banner**: heading, intro, two buttons and up to three photos.
+- **Home page: top banner**: heading, intro, two buttons, the main photo, and a second photo for the About section (the main photo is used if it is empty).
 - **Home page: upcoming events**: read automatically from the club's public Google Calendar (iCal feed), refreshed hourly. Add, move or cancel events in Google Calendar; repeating series, skipped dates and moved dates are handled. **Event labels and links** is a list of rules: each looks at the event title (*is exactly*, *contains* some text, or *matches* a regular expression) and can give the event a label, a highlight (the accent style used for regattas) and a link, or **hide** it. Hide rules are for holiday markers typed into the calendar and use *is exactly*, so "Thanksgiving" is hidden but "After Christmas Party" is not; any matching hide rule hides the event. An event gets the label of the first matching rule that has a label, and the link of the first matching rule that has a link; a link in its Google Calendar description always wins. Events no rule labels get **Label when no rule matches** ("Club event"). Use the arrows to reorder and **Test an event title** to check a title. If Google is briefly unreachable, the last good copy is shown; with no events at all, the home page links to the Calendar page instead.
 - **Club details**: about text, fleets, sponsors and social links.
 
@@ -24,8 +24,6 @@ Everything else comes from existing WordPress content:
 - **Logo**: the club badge comes from the **Site Icon** (Settings › General, or Customize › Site Identity), shown as a circle in the header and footer. Setting a **Logo** in Customize › Site Identity overrides it. With neither set, a flag mark is shown.
 - **Street address** (footer): Customize › LMSA Site Content › Club details.
 
-## Changing the design
+## How the theme is put together
 
-The look comes from the `:root` block of tokens (colors, fonts, corner radius, shadows) at the top of `assets/css/base.css`, which everything else is built from, plus a few finishing rules in `style.css`. The fonts (Archivo and Inter) are served from the theme itself, `assets/fonts/` with `assets/css/fonts.css`, so pages make no requests to Google; both are under the SIL Open Font License (license files alongside). The home-page hero is `template-parts/hero.php`; the other home sections are in `template-parts/front/` and can be reordered with the `lmsa_front_sections` filter.
-
-A child design's `style.css` replaces this theme's `style.css` (base.css still loads) and starts with its own `:root` tokens; its fonts are enqueued as `lmsa-fonts` at priority 5 on `wp_enqueue_scripts`, and its own `template-parts/hero.php` overrides the hero. To keep the "Next up" strip updating on saved pages, a custom hero keeps the `data-lmsa-live="next"` element with its `.next-strip-title` and `.next-strip-range` children (see the default hero).
+All the styles are in `assets/css/theme.css`; colors, fonts, corner radius and shadows are variables in its `:root` block, so each is set in one place. `style.css` only names the theme for WordPress. The fonts (Archivo and Inter) are served from the theme itself, `assets/fonts/` with `assets/css/fonts.css`, so pages make no requests to Google; both are under the SIL Open Font License (license files alongside). The home page is `front-page.php`: the hero (`template-parts/hero.php`) and then the sections in `template-parts/front/`.

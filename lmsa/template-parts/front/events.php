@@ -5,8 +5,7 @@
  * @package LMSA
  */
 
-$events       = lmsa_upcoming_events( 4 );
-$show_results = apply_filters( 'lmsa_events_show_results', true );
+$events = lmsa_upcoming_events( 4 );
 ?>
 <section class="section section--alt section--events" aria-labelledby="events-title">
 	<div class="wrap">
@@ -18,7 +17,7 @@ $show_results = apply_filters( 'lmsa_events_show_results', true );
 			<a class="text-link" href="<?php echo esc_url( lmsa_page_url( 'calendar-2' ) ); ?>"><?php esc_html_e( 'Full calendar', 'lmsa' ); ?> <?php echo lmsa_icon( 'arrow', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
 		</div>
 
-		<div class="events-layout<?php echo $show_results ? '' : ' events-layout--full'; ?>">
+		<div class="events-layout">
 			<div class="events-grid" data-lmsa-live="events" data-limit="4">
 				<?php foreach ( $events as $event ) : ?>
 					<?php lmsa_event_card( $event ); ?>
@@ -29,14 +28,12 @@ $show_results = apply_filters( 'lmsa_events_show_results', true );
 				</div>
 			</div>
 
-			<?php if ( $show_results ) : ?>
 			<aside class="card results-card" aria-labelledby="results-title">
 				<p class="eyebrow"><?php esc_html_e( 'Latest results', 'lmsa' ); ?></p>
 				<h3 class="card-title" id="results-title"><?php esc_html_e( 'Sailwave results', 'lmsa' ); ?></h3>
 				<div data-lmsa-live="results"><?php lmsa_results_list( 4 ); ?></div>
 				<a class="button button--secondary button--block" href="<?php echo esc_url( lmsa_url( lmsa_opt( 'results_page' ) ) ); ?>"><?php esc_html_e( 'All results', 'lmsa' ); ?></a>
 			</aside>
-			<?php endif; ?>
 		</div>
 	</div>
 </section>

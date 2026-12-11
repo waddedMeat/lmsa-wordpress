@@ -1,6 +1,6 @@
 <?php
 /**
- * LMSA Base theme setup.
+ * LMSA theme setup.
  *
  * @package LMSA
  */
@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
 
 define( 'LMSA_VERSION', '1.0.2' );
 
-// The design's fonts (Archivo and Inter), served from the theme. A child theme can load its own on the same handle.
+// The theme's fonts (Archivo and Inter), served from the theme itself.
 const LMSA_FONTS = 'assets/css/fonts.css';
 
 require get_template_directory() . '/inc/options.php';
@@ -47,12 +47,9 @@ function lmsa_setup() {
 		)
 	);
 
-	// Editor gets the shared content styles plus the active theme's style.css (a child theme's, if one is active).
+	// The block editor shows content with the site's fonts and content styles.
 	add_theme_support( 'editor-styles' );
-	add_editor_style( array( 'assets/css/editor.css', 'style.css' ) );
-	if ( ! is_child_theme() ) {
-		add_editor_style( LMSA_FONTS );
-	}
+	add_editor_style( array( LMSA_FONTS, 'assets/css/editor.css' ) );
 
 	// The LMSA Notices plugin's bar is placed by header.php rather than at the top of <body>.
 	add_theme_support( 'lmsa-notices' );
@@ -71,7 +68,7 @@ add_action( 'after_setup_theme', 'lmsa_setup' );
 
 /**
  * Widget areas. The IDs match Twenty Ten's (the theme the site used before), so WordPress keeps
- * every widget in place when switching between the old theme and any LMSA design, in either direction.
+ * every widget in place when switching between the old theme and this one, in either direction.
  */
 function lmsa_widgets_init() {
 	$card = array(
@@ -141,17 +138,11 @@ function lmsa_has_sponsor_logos() {
 add_action( 'widgets_init', 'lmsa_widgets_init' );
 
 /**
- * Styles and scripts. A child theme can enqueue its own fonts as 'lmsa-fonts' on the same hook, at an earlier priority.
+ * Styles and scripts. All the theme's styles are in assets/css/theme.css (style.css only names the theme).
  */
 function lmsa_enqueue_assets() {
-	$theme = wp_get_theme();
-
-	if ( ! wp_style_is( 'lmsa-fonts', 'registered' ) ) {
-		wp_enqueue_style( 'lmsa-fonts', get_template_directory_uri() . '/' . LMSA_FONTS, array(), LMSA_VERSION );
-	}
-	wp_enqueue_style( 'lmsa-base', get_template_directory_uri() . '/assets/css/base.css', array(), LMSA_VERSION );
-	// The active theme's style.css: this theme's finishing rules, or a child theme's design.
-	wp_enqueue_style( 'lmsa-design', get_stylesheet_uri(), array( 'lmsa-base' ), $theme->get( 'Version' ) );
+	wp_enqueue_style( 'lmsa-fonts', get_template_directory_uri() . '/' . LMSA_FONTS, array(), LMSA_VERSION );
+	wp_enqueue_style( 'lmsa', get_template_directory_uri() . '/assets/css/theme.css', array( 'lmsa-fonts' ), LMSA_VERSION );
 
 	wp_enqueue_script( 'lmsa-navigation', get_template_directory_uri() . '/assets/js/navigation.js', array(), LMSA_VERSION, array( 'strategy' => 'defer', 'in_footer' => true ) );
 	wp_localize_script(
@@ -170,41 +161,10 @@ function lmsa_enqueue_assets() {
 add_action( 'wp_enqueue_scripts', 'lmsa_enqueue_assets' );
 
 /**
- * The stylesheet URL of the queued fonts (this theme's, or a child design's), or ''.
- *
- * @return string
- */
-function lmsa_fonts_src() {
-	$style = wp_styles()->registered['lmsa-fonts'] ?? null;
-	return $style && wp_style_is( 'lmsa-fonts', 'queue' ) ? (string) $style->src : '';
-}
-
-/**
- * Preconnect to Google Fonts when a child design loads its fonts from there.
- *
- * @param array  $urls          URLs to print for resource hints.
- * @param string $relation_type The relation type the URLs are printed for.
- * @return array
- */
-function lmsa_resource_hints( $urls, $relation_type ) {
-	if ( 'preconnect' === $relation_type && str_starts_with( lmsa_fonts_src(), 'https://fonts.googleapis.com/' ) ) {
-		$urls[] = array(
-			'href' => 'https://fonts.gstatic.com',
-			'crossorigin',
-		);
-	}
-	return $urls;
-}
-add_filter( 'wp_resource_hints', 'lmsa_resource_hints', 10, 2 );
-
-/**
  * Start downloading the two font files every page uses (body text and headings, Latin letters)
- * straight away, instead of after the stylesheets have loaded. Only for this theme's own fonts.
+ * straight away, instead of after the stylesheets have loaded.
  */
 function lmsa_preload_fonts() {
-	if ( get_template_directory_uri() . '/' . LMSA_FONTS !== lmsa_fonts_src() ) {
-		return;
-	}
 	foreach ( array( 'inter-latin.woff2', 'archivo-latin.woff2' ) as $file ) {
 		printf( '<link rel="preload" href="%s" as="font" type="font/woff2" crossorigin>' . "\n", esc_url( get_template_directory_uri() . '/assets/fonts/' . $file ) );
 	}

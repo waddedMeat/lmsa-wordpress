@@ -1,7 +1,6 @@
 <?php
 /**
- * Home hero, default layout: full-bleed photo with a text panel, then a "next race" strip.
- * Child themes replace this file with their own layout.
+ * Home hero: full-bleed photo with a text panel, then a "next race" strip.
  *
  * @package LMSA
  */

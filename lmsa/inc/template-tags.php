@@ -57,7 +57,7 @@ function lmsa_burgee() {
 }
 
 /**
- * Logo attachment: the design's custom logo if one is set, otherwise the site icon
+ * Logo attachment: the custom logo if one is set, otherwise the site icon
  * (Settings › General › Site Icon), which holds the club badge and is shared by every theme.
  *
  * @return int Attachment ID, or 0 for none.
@@ -268,38 +268,35 @@ function lmsa_social_links( $class = 'social-links' ) {
  * @return array[] Each: title, text, url, cta, icon.
  */
 function lmsa_quick_links() {
-	return apply_filters(
-		'lmsa_quick_links',
+	return array(
 		array(
-			array(
-				'title' => __( 'Race schedule', 'lmsa' ),
-				'text'  => __( 'Wednesday rum races, monthly club races and LMSA regattas.', 'lmsa' ),
-				'url'   => lmsa_page_url( 'regattas-and-races' ),
-				'cta'   => __( 'Regattas & races', 'lmsa' ),
-				'icon'  => 'flag',
-			),
-			array(
-				'title' => __( 'Results', 'lmsa' ),
-				'text'  => __( 'Sailwave results for every race and series.', 'lmsa' ),
-				'url'   => lmsa_url( lmsa_opt( 'results_page' ) ),
-				'cta'   => __( 'Racing results', 'lmsa' ),
-				'icon'  => 'trophy',
-			),
-			array(
-				'title' => __( 'Crew Finder', 'lmsa' ),
-				'text'  => __( 'Skippers seeking crew and sailors seeking a boat.', 'lmsa' ),
-				'url'   => lmsa_page_url( 'lmsa-crew-finder' ),
-				'cta'   => __( 'Find a match', 'lmsa' ),
-				'icon'  => 'crew',
-			),
-			array(
-				'title' => __( 'Membership', 'lmsa' ),
-				'text'  => __( 'Race for prizes, vote, and join the monthly meetings.', 'lmsa' ),
-				'url'   => lmsa_page_url( 'membership' ),
-				'cta'   => __( 'Dues and application', 'lmsa' ),
-				'icon'  => 'check',
-			),
-		)
+			'title' => __( 'Race schedule', 'lmsa' ),
+			'text'  => __( 'Wednesday rum races, monthly club races and LMSA regattas.', 'lmsa' ),
+			'url'   => lmsa_page_url( 'regattas-and-races' ),
+			'cta'   => __( 'Regattas & races', 'lmsa' ),
+			'icon'  => 'flag',
+		),
+		array(
+			'title' => __( 'Results', 'lmsa' ),
+			'text'  => __( 'Sailwave results for every race and series.', 'lmsa' ),
+			'url'   => lmsa_url( lmsa_opt( 'results_page' ) ),
+			'cta'   => __( 'Racing results', 'lmsa' ),
+			'icon'  => 'trophy',
+		),
+		array(
+			'title' => __( 'Crew Finder', 'lmsa' ),
+			'text'  => __( 'Skippers seeking crew and sailors seeking a boat.', 'lmsa' ),
+			'url'   => lmsa_page_url( 'lmsa-crew-finder' ),
+			'cta'   => __( 'Find a match', 'lmsa' ),
+			'icon'  => 'crew',
+		),
+		array(
+			'title' => __( 'Membership', 'lmsa' ),
+			'text'  => __( 'Race for prizes, vote, and join the monthly meetings.', 'lmsa' ),
+			'url'   => lmsa_page_url( 'membership' ),
+			'cta'   => __( 'Dues and application', 'lmsa' ),
+			'icon'  => 'check',
+		),
 	);
 }
 

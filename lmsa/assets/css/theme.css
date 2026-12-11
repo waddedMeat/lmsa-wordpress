@@ -1,7 +1,6 @@
 /*
- * LMSA Base: shared layout and components.
- * Every color, face and shape comes from the tokens below; each design's style.css redefines them.
- * Defaults match the Regatta design so the parent theme works on its own.
+ * LMSA theme styles: layout and components.
+ * Colors, fonts and shapes come from the variables in :root below, so each is set in one place.
  */
 
 :root {
@@ -1120,10 +1119,6 @@ input[type="submit"]:hover {
 	.events-layout {
 		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 	}
-
-	.events-layout--full {
-		grid-template-columns: minmax(0, 1fr);
-	}
 }
 
 .events-grid {
@@ -1178,7 +1173,7 @@ input[type="submit"]:hover {
 
 /* Beside the results card, events sit in a 2 × 2 grid. */
 @media (min-width: 960px) {
-	.events-layout:not(.events-layout--full) .events-grid {
+	.events-layout .events-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
@@ -2235,4 +2230,24 @@ label {
 		animation-duration: 0.01ms !important;
 		scroll-behavior: auto !important;
 	}
+}
+
+/* ---------- Finishing touches ---------- */
+
+/* The header button sits on navy, so it keeps its orange fill but gains a lighter hover. */
+.site-header .header-cta:hover {
+	background: #e0560f;
+}
+
+.next-strip .tag--hot {
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.quick-tile {
+	border-top: 4px solid var(--c-primary);
+}
+
+.quick-tile:hover {
+	border-top-color: var(--c-accent);
 }

@@ -1,9 +1,9 @@
 <?php
 /**
- * Site content settings shared by every LMSA design.
+ * Site content settings (Appearance › Customize › LMSA Site Content).
  *
- * Settings live in one `lmsa_options` option (not theme mods), so switching between
- * the five designs keeps the same hero copy, events and sponsors.
+ * Settings live in one `lmsa_options` option rather than theme mods, so they don't depend on
+ * the theme's folder name.
  *
  * @package LMSA
  */
@@ -11,12 +11,12 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Default values. Child themes can change copy defaults with the `lmsa_option_defaults` filter.
+ * Default values.
  *
  * @return array
  */
 function lmsa_option_defaults() {
-	$defaults = array(
+	return array(
 		'hero_eyebrow'  => __( 'Marina Island · Sanford, Florida', 'lmsa' ),
 		'hero_heading'  => __( 'Race, cruise and belong on Lake Monroe.', 'lmsa' ),
 		'hero_text'     => __( 'Central Florida’s community sailing club since 1985: weekly racing, annual regattas and a crew finder for sailors of every level.', 'lmsa' ),
@@ -42,9 +42,6 @@ function lmsa_option_defaults() {
 		'calendar_rules'   => wp_json_encode( lmsa_calendar_default_rules() ),
 		'calendar_default_label' => __( 'Club event', 'lmsa' ),
 	);
-
-
-	return apply_filters( 'lmsa_option_defaults', $defaults );
 }
 
 /**

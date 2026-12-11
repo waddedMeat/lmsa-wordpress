@@ -172,7 +172,7 @@ function lmsa_live_activate() {
 add_action( 'after_switch_theme', 'lmsa_live_activate' );
 
 /**
- * Theme switched away: stop the job (the new theme starts it again if it is an LMSA design).
+ * Theme switched away: stop the job (switching back starts it again).
  */
 function lmsa_live_deactivate() {
 	wp_clear_scheduled_hook( LMSA_LIVE_HOOK );

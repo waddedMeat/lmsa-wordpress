@@ -691,7 +691,7 @@ function lmsa_calendar_rules() {
 	$saved = lmsa_opt( 'calendar_rules' );
 	$key   = md5( is_string( $saved ) ? $saved : wp_json_encode( $saved ) );
 	if ( ! isset( $cache[ $key ] ) ) {
-		$cache[ $key ] = apply_filters( 'lmsa_calendar_rules', lmsa_calendar_clean_rules( $saved )['rules'] );
+		$cache[ $key ] = lmsa_calendar_clean_rules( $saved )['rules'];
 	}
 	return $cache[ $key ];
 }
