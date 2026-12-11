@@ -67,6 +67,7 @@ if ( ! class_exists( 'LMSA_GitHub_Updater' ) ) :
 			add_filter( 'update_themes_github.com', array( __CLASS__, 'theme_update' ), 10, 3 );
 			add_filter( 'plugins_api', array( __CLASS__, 'plugin_info' ), 10, 3 );
 			add_filter( 'upgrader_pre_download', array( __CLASS__, 'download' ), 10, 2 );
+			add_action( 'wp_ajax_lmsa_update_details', array( __CLASS__, 'theme_details' ) );
 			// Before core's own plugin/theme checks on the same hook (priority 10).
 			add_action( 'load-update-core.php', array( __CLASS__, 'force_check' ), 1 );
 		}
@@ -133,7 +134,14 @@ if ( ! class_exists( 'LMSA_GitHub_Updater' ) ) :
 			return array(
 				'theme'   => $stylesheet,
 				'version' => $release['version'],
-				'url'     => $release['url'],
+				// WordPress opens this in a popup frame, which GitHub's pages refuse; see theme_details().
+				'url'     => add_query_arg(
+					array(
+						'action' => 'lmsa_update_details',
+						'theme'  => rawurlencode( $stylesheet ),
+					),
+					admin_url( 'admin-ajax.php' )
+				),
 				'package' => $release['package'],
 			);
 		}
@@ -179,6 +187,62 @@ if ( ! class_exists( 'LMSA_GitHub_Updater' ) ) :
 				);
 			}
 			return $result;
+		}
+
+		/**
+		 * The "View version … details" popup for a theme: the release notes, as a small page from
+		 * this site (WordPress shows the theme's update URL in a frame, and GitHub refuses frames).
+		 */
+		public static function theme_details() {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only page.
+			$id = isset( $_GET['theme'] ) ? sanitize_text_field( wp_unslash( $_GET['theme'] ) ) : '';
+			if ( ! isset( self::$items[ $id ] ) || 'theme' !== self::$items[ $id ]['type'] || ! current_user_can( 'update_themes' ) ) {
+				wp_die( esc_html__( 'Sorry, you are not allowed to view this page.', 'lmsa' ), 403 );
+			}
+			$release = self::release( $id );
+			$name    = wp_get_theme( $id )->get( 'Name' );
+			$date    = $release && $release['date'] ? strtotime( $release['date'] ) : false;
+			nocache_headers();
+			header( 'Content-Type: text/html; charset=utf-8' );
+			?>
+<!DOCTYPE html>
+<html <?php language_attributes(); ?>>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?php echo esc_html( $name ); ?></title>
+<style>
+body{margin:0;padding:24px 32px;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;color:#1d2327;background:#fff}
+h1{margin:0 0 4px;font-size:23px;font-weight:400;line-height:1.3}
+.meta{margin:0 0 20px;color:#646970}
+h2,h3,h4{margin:1.5em 0 .5em;font-size:16px}
+ul{padding-left:1.5em}li{margin:.35em 0}
+code{background:#f0f0f1;padding:1px 4px;border-radius:3px;font-size:13px}
+a{color:#2271b1}
+.source{margin-top:28px;padding-top:12px;border-top:1px solid #dcdcde}
+</style>
+</head>
+<body>
+			<?php if ( $release ) : ?>
+<h1><?php echo esc_html( $name . ' ' . $release['version'] ); ?></h1>
+				<?php if ( $date ) : ?>
+<p class="meta">
+					<?php
+					/* translators: %s: release date. */
+					echo esc_html( sprintf( __( 'Released %s', 'lmsa' ), wp_date( get_option( 'date_format' ), $date ) ) );
+					?>
+</p>
+				<?php endif; ?>
+				<?php echo self::notes_html( $release['notes'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts. ?>
+<p class="source"><a href="<?php echo esc_url( $release['url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View this release on GitHub', 'lmsa' ); ?></a></p>
+			<?php else : ?>
+<h1><?php echo esc_html( $name ); ?></h1>
+<p><?php esc_html_e( 'The release details could not be loaded from GitHub. Please try again later.', 'lmsa' ); ?></p>
+			<?php endif; ?>
+</body>
+</html>
+			<?php
+			exit;
 		}
 
 		/**
