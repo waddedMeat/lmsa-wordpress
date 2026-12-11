@@ -9,8 +9,8 @@ defined( 'ABSPATH' ) || exit;
 
 define( 'LMSA_VERSION', '1.0.2' );
 
-// Display fonts for the theme's design. A child theme can load its own on the same handle.
-const LMSA_FONTS = 'https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap';
+// The design's fonts (Archivo and Inter), served from the theme. A child theme can load its own on the same handle.
+const LMSA_FONTS = 'assets/css/fonts.css';
 
 require get_template_directory() . '/inc/options.php';
 require get_template_directory() . '/inc/calendar.php';
@@ -147,7 +147,7 @@ function lmsa_enqueue_assets() {
 	$theme = wp_get_theme();
 
 	if ( ! wp_style_is( 'lmsa-fonts', 'registered' ) ) {
-		wp_enqueue_style( 'lmsa-fonts', LMSA_FONTS, array(), null ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion
+		wp_enqueue_style( 'lmsa-fonts', get_template_directory_uri() . '/' . LMSA_FONTS, array(), LMSA_VERSION );
 	}
 	wp_enqueue_style( 'lmsa-base', get_template_directory_uri() . '/assets/css/base.css', array(), LMSA_VERSION );
 	// The active theme's style.css: this theme's finishing rules, or a child theme's design.
@@ -170,14 +170,24 @@ function lmsa_enqueue_assets() {
 add_action( 'wp_enqueue_scripts', 'lmsa_enqueue_assets' );
 
 /**
- * Preconnect to Google Fonts when a design loads fonts from there.
+ * The stylesheet URL of the queued fonts (this theme's, or a child design's), or ''.
+ *
+ * @return string
+ */
+function lmsa_fonts_src() {
+	$style = wp_styles()->registered['lmsa-fonts'] ?? null;
+	return $style && wp_style_is( 'lmsa-fonts', 'queue' ) ? (string) $style->src : '';
+}
+
+/**
+ * Preconnect to Google Fonts when a child design loads its fonts from there.
  *
  * @param array  $urls          URLs to print for resource hints.
  * @param string $relation_type The relation type the URLs are printed for.
  * @return array
  */
 function lmsa_resource_hints( $urls, $relation_type ) {
-	if ( 'preconnect' === $relation_type && wp_style_is( 'lmsa-fonts', 'queue' ) ) {
+	if ( 'preconnect' === $relation_type && str_starts_with( lmsa_fonts_src(), 'https://fonts.googleapis.com/' ) ) {
 		$urls[] = array(
 			'href' => 'https://fonts.gstatic.com',
 			'crossorigin',
@@ -186,6 +196,20 @@ function lmsa_resource_hints( $urls, $relation_type ) {
 	return $urls;
 }
 add_filter( 'wp_resource_hints', 'lmsa_resource_hints', 10, 2 );
+
+/**
+ * Start downloading the two font files every page uses (body text and headings, Latin letters)
+ * straight away, instead of after the stylesheets have loaded. Only for this theme's own fonts.
+ */
+function lmsa_preload_fonts() {
+	if ( get_template_directory_uri() . '/' . LMSA_FONTS !== lmsa_fonts_src() ) {
+		return;
+	}
+	foreach ( array( 'inter-latin.woff2', 'archivo-latin.woff2' ) as $file ) {
+		printf( '<link rel="preload" href="%s" as="font" type="font/woff2" crossorigin>' . "\n", esc_url( get_template_directory_uri() . '/assets/fonts/' . $file ) );
+	}
+}
+add_action( 'wp_head', 'lmsa_preload_fonts', 2 );
 
 /**
  * Several imported titles pad a date with runs of spaces; collapse them on the front end.
