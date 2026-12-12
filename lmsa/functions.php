@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'LMSA_VERSION', '1.0.2' );
+define( 'LMSA_VERSION', '1.0.3' );
 
 // The theme's fonts (Archivo and Inter), served from the theme itself.
 const LMSA_FONTS = 'assets/css/fonts.css';
