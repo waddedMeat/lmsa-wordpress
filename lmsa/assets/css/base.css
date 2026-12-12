@@ -1,0 +1,8 @@
+/*
+ * Pages cached before 1.0.3 still ask for this file (the styles moved to theme.css), and the site's
+ * pages can be cached for 31 days, in visitors' browsers as well as GoDaddy's CDN.
+ * New pages don't load it.
+ *
+ * TODO: delete this file after March 2027 (31 days after 1.0.3 reaches production is enough).
+ */
+@import url("theme.css?ver=1.0.3");
