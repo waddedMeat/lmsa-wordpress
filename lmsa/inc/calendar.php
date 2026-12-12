@@ -170,15 +170,19 @@ function lmsa_calendar_parse( $ics, $from = null ) {
 		if ( 'CANCELLED' === $ev['status'] ) {
 			continue;
 		}
+		// All-day events last whole days (a day across a clock change is 23 or 25 hours long);
+		// timed events last a fixed number of seconds.
+		$days     = $ev['all_day'] ? (int) $ev['start']->diff( $ev['end'] )->days : 0;
 		$duration = $ev['end']->getTimestamp() - $ev['start']->getTimestamp();
-		$starts   = $ev['rrule'] ? lmsa_calendar_expand( $ev['start'], $ev['rrule'], $until ) : array( $ev['start'] );
+		$starts   = $ev['rrule'] ? lmsa_calendar_expand( $ev['start'], $ev['rrule'], $until, $from ) : array( $ev['start'] );
 
 		foreach ( $starts as $start ) {
 			$rid = lmsa_calendar_key( $start, $ev['all_day'] );
 			if ( isset( $ev['exdates'][ $rid ] ) || isset( $overrides[ $ev['uid'] ][ $rid ] ) ) {
 				continue;
 			}
-			$out[] = lmsa_calendar_occurrence( $ev, $start, $start->setTimestamp( $start->getTimestamp() + $duration ) );
+			$end   = $ev['all_day'] ? $start->modify( '+' . $days . ' days' ) : $start->setTimestamp( $start->getTimestamp() + $duration );
+			$out[] = lmsa_calendar_occurrence( $ev, $start, $end );
 		}
 	}
 	// Moved or edited single dates of a series.
@@ -404,12 +408,18 @@ function lmsa_calendar_rrule( $rule, $tz ) {
  * Supports DAILY, WEEKLY (with BYDAY), MONTHLY (BYDAY such as 2SA or -1SU, or BYMONTHDAY)
  * and YEARLY, with INTERVAL, UNTIL and COUNT. That covers what Google Calendar's editor produces.
  *
- * @param DateTimeImmutable $start   First occurrence.
- * @param array             $rule    Parsed RRULE.
- * @param DateTimeImmutable $horizon Stop generating after this.
+ * A series without COUNT starts generating just before $from instead of at its first date, so a
+ * long-running series (a weekly race since 2010, a daily one since 2015) costs no more than a new
+ * one, and never runs out of steps before reaching today. Dates before $from may still be
+ * returned; the caller drops them.
+ *
+ * @param DateTimeImmutable      $start   First occurrence.
+ * @param array                  $rule    Parsed RRULE.
+ * @param DateTimeImmutable      $horizon Stop generating after this.
+ * @param DateTimeImmutable|null $from    Start of the window that's wanted (optional).
  * @return DateTimeImmutable[]
  */
-function lmsa_calendar_expand( $start, $rule, $horizon ) {
+function lmsa_calendar_expand( $start, $rule, $horizon, $from = null ) {
 	$days  = array(
 		'SU' => 0,
 		'MO' => 1,
@@ -437,7 +447,25 @@ function lmsa_calendar_expand( $start, $rule, $horizon ) {
 		return true;
 	};
 
-	for ( $i = 0; $i < 2000; $i++ ) {
+	// Skip the periods that end before $from. COUNT is counted from the first date, so a series
+	// with COUNT is always walked from the start (it is short by definition).
+	$first = 0;
+	if ( $from && ! $rule['count'] && $from > $start ) {
+		$day0  = $start->setTime( 0, 0 );
+		$day1  = $from->setTimezone( $start->getTimezone() )->setTime( 0, 0 );
+		$steps = match ( $rule['freq'] ) {
+			'DAILY'   => (int) $day0->diff( $day1 )->days,
+			'WEEKLY'  => intdiv( (int) $day0->modify( '-' . (int) $day0->format( 'w' ) . ' days' )->diff( $day1 )->days, 7 ),
+			'MONTHLY' => ( (int) $day1->format( 'Y' ) - (int) $day0->format( 'Y' ) ) * 12 + (int) $day1->format( 'n' ) - (int) $day0->format( 'n' ),
+			'YEARLY'  => (int) $day1->format( 'Y' ) - (int) $day0->format( 'Y' ),
+			default   => 0,
+		};
+		// One period of margin, so nothing that overlaps $from is skipped.
+		$first = max( 0, intdiv( $steps, $rule['interval'] ) - 1 );
+	}
+	list( $h, $mi, $s ) = array_map( 'intval', explode( ':', $time ) );
+
+	for ( $i = $first; $i < $first + 2000; $i++ ) {
 		$candidates = array();
 		switch ( $rule['freq'] ) {
 			case 'DAILY':
@@ -480,7 +508,6 @@ function lmsa_calendar_expand( $start, $rule, $horizon ) {
 		usort( $candidates, fn( $a, $b ) => $a <=> $b );
 		$more = true;
 		foreach ( $candidates as $c ) {
-			list( $h, $mi, $s ) = array_map( 'intval', explode( ':', $time ) );
 			if ( ! $emit( $c->setTime( $h, $mi, $s ) ) ) {
 				$more = false;
 				break;
