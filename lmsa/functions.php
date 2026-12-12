@@ -141,7 +141,10 @@ add_action( 'widgets_init', 'lmsa_widgets_init' );
  * Styles and scripts. All the theme's styles are in assets/css/theme.css (style.css only names the theme).
  */
 function lmsa_enqueue_assets() {
-	wp_enqueue_style( 'lmsa-fonts', get_template_directory_uri() . '/' . LMSA_FONTS, array(), LMSA_VERSION );
+	// The font rules are small, so they go in the page itself: one file fewer that the browser must
+	// download before it can show anything. The block editor still loads fonts.css (see lmsa_setup()).
+	wp_register_style( 'lmsa-fonts', false, array(), LMSA_VERSION );
+	wp_add_inline_style( 'lmsa-fonts', lmsa_fonts_css() );
 	wp_enqueue_style( 'lmsa', get_template_directory_uri() . '/assets/css/theme.css', array( 'lmsa-fonts' ), LMSA_VERSION );
 
 	wp_enqueue_script( 'lmsa-navigation', get_template_directory_uri() . '/assets/js/navigation.js', array(), LMSA_VERSION, array( 'strategy' => 'defer', 'in_footer' => true ) );
@@ -159,6 +162,19 @@ function lmsa_enqueue_assets() {
 	}
 }
 add_action( 'wp_enqueue_scripts', 'lmsa_enqueue_assets' );
+
+/**
+ * The @font-face rules from fonts.css, with comments removed and the font addresses made absolute
+ * (they are relative to the CSS file, which no longer applies once the rules are in the page).
+ *
+ * @return string
+ */
+function lmsa_fonts_css() {
+	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local theme file.
+	$css = (string) file_get_contents( get_template_directory() . '/' . LMSA_FONTS );
+	$css = str_replace( 'url("../fonts/', 'url("' . get_template_directory_uri() . '/assets/fonts/', $css );
+	return trim( preg_replace( array( '#/\*.*?\*/#s', '/\s+/' ), array( '', ' ' ), $css ) );
+}
 
 /**
  * Start downloading the two font files every page uses (body text and headings, Latin letters)

@@ -16,6 +16,21 @@ defined( 'ABSPATH' ) || exit;
  * @return array
  */
 function lmsa_option_defaults() {
+	// Built once per request (per language): every lmsa_opt() for a key that was never saved reads them.
+	static $memo = array();
+	$locale = get_locale();
+	if ( ! isset( $memo[ $locale ] ) ) {
+		$memo[ $locale ] = lmsa_build_option_defaults();
+	}
+	return $memo[ $locale ];
+}
+
+/**
+ * Build the default values (see lmsa_option_defaults()).
+ *
+ * @return array
+ */
+function lmsa_build_option_defaults() {
 	return array(
 		'hero_eyebrow'  => __( 'Marina Island · Sanford, Florida', 'lmsa' ),
 		'hero_heading'  => __( 'Race, cruise and belong on Lake Monroe.', 'lmsa' ),
@@ -96,24 +111,26 @@ function lmsa_page_url( $path ) {
  * @return array[] Each: start, end, timestamp, time, title, tag, text, url, month, day, weekday, range, is_regatta.
  */
 function lmsa_upcoming_events( $limit = 0 ) {
-	$raw = (array) lmsa_calendar_occurrences();
-	$raw = array_values(
-		array_filter(
-			array_map( fn( $o ) => array_merge( $o, lmsa_calendar_classify( $o ) ), $raw ),
-			fn( $o ) => ! $o['hidden']
-		)
-	);
-
+	// Drop events that are over, then hidden ones, and only then build the display fields, for
+	// just the events that are returned (the home page asks for one, then four, of up to 60).
+	$today  = array();
 	$events = array();
-	foreach ( $raw as $o ) {
-		$today = ( new DateTimeImmutable( 'now', lmsa_event_tz( $o ) ) )->format( 'Y-m-d' );
-		if ( $o['end'] >= $today ) {
-			$events[] = lmsa_format_event( $o );
+	foreach ( (array) lmsa_calendar_occurrences() as $o ) {
+		$tz   = lmsa_event_tz( $o );
+		$name = $tz->getName();
+		$today[ $name ] ??= ( new DateTimeImmutable( 'now', $tz ) )->format( 'Y-m-d' );
+		if ( $o['end'] < $today[ $name ] ) {
+			continue;
+		}
+		$o = array_merge( $o, lmsa_calendar_classify( $o ) );
+		if ( ! $o['hidden'] ) {
+			$o['timestamp'] = ( new DateTimeImmutable( $o['start'] . ' ' . ( $o['time'] ?: '00:00' ), $tz ) )->getTimestamp();
+			$events[]       = $o;
 		}
 	}
 	usort( $events, fn( $a, $b ) => $a['timestamp'] <=> $b['timestamp'] );
 
-	return $limit ? array_slice( $events, 0, $limit ) : $events;
+	return array_map( 'lmsa_format_event', $limit ? array_slice( $events, 0, $limit ) : $events );
 }
 
 /**

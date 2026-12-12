@@ -5,16 +5,18 @@
  * @package LMSA
  */
 
-$sponsors = lmsa_sponsors();
+// The home page has its own sponsors section; other pages get the strip, with logos if any are set.
+$lmsa_logos = ! is_front_page() && lmsa_has_sponsor_logos();
+$lmsa_strip = ! is_front_page() && ( $lmsa_logos || lmsa_sponsors() );
 ?>
 </main>
 
-<?php if ( ( $sponsors || lmsa_has_sponsor_logos() ) && ! is_front_page() ) : ?>
+<?php if ( $lmsa_strip ) : ?>
 	<section class="sponsor-strip" aria-labelledby="sponsor-strip-title">
 		<div class="wrap">
 			<h2 class="eyebrow" id="sponsor-strip-title"><?php esc_html_e( 'Thank you to our sponsors', 'lmsa' ); ?></h2>
 			<?php
-			if ( lmsa_has_sponsor_logos() ) {
+			if ( $lmsa_logos ) {
 				get_template_part( 'template-parts/sponsor-logos' );
 			} else {
 				get_template_part( 'template-parts/sponsor-names', null, array( 'class' => 'sponsor-strip-list' ) );

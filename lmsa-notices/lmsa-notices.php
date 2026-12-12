@@ -227,9 +227,26 @@ add_action( 'init', 'lmsa_notices_register' );
  * A notice shows from its publish date (schedule it for later with the usual Publish box)
  * until its "Hide after" time. With none it shows until it's removed.
  *
+ * Asked for more than once per page (the theme's body class, then the bar itself), so the
+ * answer is kept for the rest of the request; notices end on the minute, so it's per minute.
+ *
  * @return array[] Each: id, message, url, label, urgent.
  */
 function lmsa_get_notices() {
+	static $memo = array();
+	$now = current_time( 'Y-m-d H:i' );
+	if ( ! isset( $memo[ $now ] ) ) {
+		$memo = array( $now => lmsa_query_notices() );
+	}
+	return $memo[ $now ];
+}
+
+/**
+ * Query the notices showing right now (see lmsa_get_notices()).
+ *
+ * @return array[]
+ */
+function lmsa_query_notices() {
 	$today = current_time( 'Y-m-d' );
 	$posts = get_posts(
 		array(

@@ -166,7 +166,8 @@ if ( ! class_exists( 'LMSA_GitHub_Updater' ) ) :
 				if ( ! $release ) {
 					return $result;
 				}
-				$data = get_plugin_data( WP_PLUGIN_DIR . '/' . $id, false, false );
+				$data   = get_plugin_data( WP_PLUGIN_DIR . '/' . $id, false, false );
+				$images = self::images( $id );
 				return (object) array(
 					'name'          => $data['Name'],
 					'slug'          => $args->slug,
@@ -178,8 +179,8 @@ if ( ! class_exists( 'LMSA_GitHub_Updater' ) ) :
 					'tested'        => self::tested( WP_PLUGIN_DIR . '/' . $id ),
 					'last_updated'  => $release['date'],
 					'download_link' => $release['package'],
-					'icons'         => self::images( $id )['icons'] ?? array(),
-					'banners'       => self::images( $id )['banners'] ?? array(),
+					'icons'         => $images['icons'] ?? array(),
+					'banners'       => $images['banners'] ?? array(),
 					'sections'      => array(
 						'description' => esc_html( $data['Description'] ),
 						'changelog'   => self::notes_html( $release['notes'] ),
