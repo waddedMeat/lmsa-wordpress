@@ -2,7 +2,7 @@
 # Publish a new version of the LMSA theme and the LMSA Notices and LMSA Events plugins: scripts/release.sh 1.2.0 [notes.md]
 # Release notes are required: write them in release-notes/v1.2.0.md, or pass a Markdown file that is
 # copied there. Sets the version in all three, commits (with the notes), tags v1.2.0 and pushes. GitHub
-# Actions then checks the code on PHP 8.1–8.3 and publishes a release with the notes and with
+# Actions then checks the code on PHP 8.1–8.4 and publishes a release with the notes and with
 # lmsa-theme.zip, lmsa-notices-plugin.zip and lmsa-events-plugin.zip attached, which sites pick up in Dashboard › Updates
 # (the notes show under "View details").
 set -euo pipefail

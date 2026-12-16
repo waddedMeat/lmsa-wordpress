@@ -4,7 +4,7 @@
  * Description: Upcoming events from the club's Google Calendar (with labels, links and hidden holidays) and the latest racing results, kept up to date on cached pages. The LMSA theme shows them on its home page; with any other theme they're added to the top of the home page, and blocks and shortcodes put them anywhere.
  * Version: 1.0.3
  * Requires at least: 6.5
- * Tested up to: 7.1
+ * Tested up to: 7.2
  * Requires PHP: 8.1
  * Author: Lake Monroe Sailing Association
  * License: GPL-2.0-or-later

@@ -7,7 +7,7 @@ Code for flalmsa.org, the Lake Monroe Sailing Association site.
 - `lmsa-events/`: the **LMSA Events** plugin: upcoming events from the club's Google Calendar (with labels, links and hidden holidays) and the latest racing results, kept up to date on cached pages. See below.
 - `mu-plugins/lmsa-security.php`: **LMSA Security**, a must-use plugin that adds basic browser protections and hides usernames from visitors. It works whatever the theme. See below.
 
-All three require WordPress 6.5+ and PHP 8.1+. GitHub checks every push on PHP 8.1, 8.2 and 8.3. Each release has `lmsa-theme.zip`, `lmsa-notices-plugin.zip` and `lmsa-events-plugin.zip` attached.
+All three require WordPress 6.5+ and PHP 8.1+. GitHub checks every push on PHP 8.1, 8.2, 8.3 and 8.4. Each release has `lmsa-theme.zip`, `lmsa-notices-plugin.zip` and `lmsa-events-plugin.zip` attached.
 
 ## Installing on a site (first time)
 
