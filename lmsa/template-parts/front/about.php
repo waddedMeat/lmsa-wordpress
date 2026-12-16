@@ -9,7 +9,7 @@ $fleets = lmsa_fleets();
 ?>
 <section class="section section--alt section--about" aria-labelledby="about-title">
 	<div class="wrap about-grid">
-		<?php lmsa_photo( lmsa_opt( 'hero_image_2' ) ? 'hero_image_2' : 'hero_image', 'lmsa-card', 'photo about-photo' ); ?>
+		<?php lmsa_photo( lmsa_opt( 'hero_image_2' ) ? 'hero_image_2' : 'hero_image', 'large', 'photo about-photo', 'lazy', '(min-width: 900px) 600px, 100vw' ); ?>
 		<div class="about-body">
 			<p class="eyebrow"><?php esc_html_e( 'About the club', 'lmsa' ); ?></p>
 			<h2 class="section-title" id="about-title"><?php echo esc_html( lmsa_opt( 'about_heading' ) ); ?></h2>

@@ -1982,15 +1982,29 @@ label {
 	height: auto;
 }
 
-/* Embeds: calendars, maps and videos fill the column. */
+/* Embeds. Calendars, maps, videos, forms and anything without a set width fill the column;
+   an embed made at a fixed width (such as a 160px weather widget) keeps it. */
 .entry-content iframe {
 	display: block;
-	width: 100%;
+	max-width: 100%;
 	border: 0;
 	border-radius: calc(var(--radius) / 2);
 }
 
-.entry-content iframe[src*="calendar.google"] {
+.entry-content iframe:not([width]),
+.entry-content iframe[src*="calendar.google"],
+.entry-content iframe[src*="google.com/calendar"],
+.entry-content iframe[src*="youtube"],
+.entry-content iframe[src*="vimeo"],
+.entry-content iframe[src*="facebook.com/plugins/video"],
+.entry-content iframe[src*="google.com/maps"],
+.entry-content iframe[src*="docs.google"],
+.entry-content iframe[src*="jotform"] {
+	width: 100%;
+}
+
+.entry-content iframe[src*="calendar.google"],
+.entry-content iframe[src*="google.com/calendar"] {
 	height: clamp(28rem, 70vh, 44rem);
 	background: #ffffff;
 }

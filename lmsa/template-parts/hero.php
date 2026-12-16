@@ -9,7 +9,7 @@ $next = lmsa_upcoming_events( 1 );
 $next = $next ? $next[0] : null;
 ?>
 <section class="hero hero--fullbleed" aria-labelledby="hero-title">
-	<?php lmsa_photo( 'hero_image', 'lmsa-hero', 'hero-media', 'eager' ); ?>
+	<?php lmsa_photo( 'hero_image', 'full', 'hero-media', 'eager', '(max-width: 900px) 100vw, 1440px' ); ?>
 	<div class="wrap hero-inner">
 		<div class="hero-panel">
 			<?php if ( lmsa_opt( 'hero_eyebrow' ) ) : ?>

@@ -60,9 +60,6 @@ function lmsa_setup() {
 			'footer'  => __( 'Footer menu', 'lmsa' ),
 		)
 	);
-
-	add_image_size( 'lmsa-hero', 2048, 1200, true );
-	add_image_size( 'lmsa-card', 800, 520, true );
 }
 add_action( 'after_setup_theme', 'lmsa_setup' );
 
@@ -186,6 +183,18 @@ function lmsa_preload_fonts() {
 	}
 }
 add_action( 'wp_head', 'lmsa_preload_fonts', 2 );
+
+/**
+ * Drop WordPress's emoji script and styles from the site's pages (about 15 KB on every page).
+ * Every current browser draws emoji itself; the dashboard keeps them.
+ */
+function lmsa_disable_emoji() {
+	remove_action( 'wp_head', 'print_emoji_detection_script', 7 );
+	remove_action( 'wp_enqueue_scripts', 'wp_enqueue_emoji_styles' );
+	remove_action( 'wp_print_styles', 'print_emoji_styles' );
+	add_filter( 'emoji_svg_url', '__return_false' );
+}
+add_action( 'init', 'lmsa_disable_emoji' );
 
 /**
  * Several imported titles pad a date with runs of spaces; collapse them on the front end.

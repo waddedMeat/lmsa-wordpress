@@ -87,15 +87,20 @@ function lmsa_brand( $context = 'header' ) {
 		<?php
 		$logo_id = lmsa_logo_id();
 		if ( $logo_id ) {
+			// Shown 48-56px in the header and 72px in the footer; both sizes pick the same file, so it
+			// downloads once. Not a priority download (that's the banner photo), and the footer copy
+			// waits until it's scrolled near.
+			$header = 'header' === $context;
 			echo wp_get_attachment_image(
 				$logo_id,
 				'medium',
 				false,
 				array(
-					'class'   => 'brand-logo' . ( has_custom_logo() ? '' : ' brand-logo--badge' ),
-					'alt'     => '',
-					'loading' => 'eager',
-					'sizes'   => '64px',
+					'class'         => 'brand-logo' . ( has_custom_logo() ? '' : ' brand-logo--badge' ),
+					'alt'           => '',
+					'loading'       => $header ? 'eager' : 'lazy',
+					'fetchpriority' => 'auto',
+					'sizes'         => $header ? '56px' : '72px',
 				)
 			);
 		} else {
@@ -134,12 +139,16 @@ function lmsa_hero_buttons( $second_class = 'button button--secondary' ) {
 /**
  * Image from a Customizer image setting, or a labelled placeholder.
  *
+ * Uses the photo's own proportions (WordPress's standard sizes), so the browser can pick the
+ * smallest copy that fills the space; the layout crops it to fit.
+ *
  * @param string $key     Setting key (hero_image, hero_image_2).
- * @param string $size    Image size.
+ * @param string $size    Image size for browsers that ignore srcset.
  * @param string $class   Class for the wrapper.
  * @param string $loading "eager" for the first hero image.
+ * @param string $sizes   How wide the photo is shown, for the browser's choice of copy.
  */
-function lmsa_photo( $key, $size = 'lmsa-hero', $class = 'photo', $loading = 'lazy' ) {
+function lmsa_photo( $key, $size = 'full', $class = 'photo', $loading = 'lazy', $sizes = '100vw' ) {
 	$id = (int) lmsa_opt( $key );
 	echo '<div class="' . esc_attr( $class ) . '">';
 	if ( $id && wp_attachment_is_image( $id ) ) {
@@ -150,7 +159,7 @@ function lmsa_photo( $key, $size = 'lmsa-hero', $class = 'photo', $loading = 'la
 			array(
 				'loading'       => $loading,
 				'fetchpriority' => 'eager' === $loading ? 'high' : 'auto',
-				'sizes'         => '(max-width: 900px) 100vw, 1440px',
+				'sizes'         => $sizes,
 			)
 		);
 	} else {
