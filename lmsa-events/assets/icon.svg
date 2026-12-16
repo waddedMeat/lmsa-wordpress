@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="LMSA Events">
+  <rect width="256" height="256" rx="52" fill="#0e2a47"/>
+  <!-- calendar page -->
+  <path d="M46 94 L210 94 L210 194 Q210 212 192 212 L64 212 Q46 212 46 194 Z" fill="#ffffff"/>
+  <path d="M64 58 L192 58 Q210 58 210 76 L210 94 L46 94 L46 76 Q46 58 64 58 Z" fill="#c2410c"/>
+  <path d="M88 44 L88 72 M168 44 L168 72" fill="none" stroke="#f08a4b" stroke-width="14" stroke-linecap="round"/>
+  <!-- sailboat -->
+  <path d="M124 108 L124 170 L84 170 Q112 146 124 108 Z" fill="#0e2a47"/>
+  <path d="M134 118 Q158 140 164 170 L134 170 Z" fill="#f08a4b"/>
+  <path d="M78 178 L178 178 Q170 198 152 198 L102 198 Q84 198 78 178 Z" fill="#0e2a47"/>
+</svg>
