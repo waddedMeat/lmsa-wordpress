@@ -11,8 +11,10 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const LMSA_EVENTS_PAGE = 'lmsa-events';
-const LMSA_EVENTS_CAP  = 'manage_options';
+const LMSA_EVENTS_PAGE  = 'lmsa-events';
+const LMSA_EVENTS_CAP   = 'manage_options';
+// In the address after saving. Not "updated": WordPress shows its own "Settings saved." for that.
+const LMSA_EVENTS_SAVED = 'lmsa-events-saved';
 
 /**
  * The settings page's address.
@@ -59,13 +61,15 @@ function lmsa_events_settings_load() {
 		$sent   = array_map( fn( $v ) => is_string( $v ) ? $v : '', (array) wp_unslash( $_POST['lmsa_events'] ) );
 		$errors = lmsa_events_settings_save( $sent );
 		if ( ! $errors ) {
-			wp_safe_redirect( add_query_arg( 'updated', '1', lmsa_events_settings_url() ) );
+			wp_safe_redirect( add_query_arg( LMSA_EVENTS_SAVED, '1', lmsa_events_settings_url() ) );
 			exit;
 		}
 		// Nothing was saved: show the form again as it was sent, with what to fix.
 		lmsa_events_settings_rejected( array( 'values' => $sent, 'errors' => $errors ) );
 	}
 	add_action( 'admin_enqueue_scripts', 'lmsa_events_settings_assets' );
+	// WordPress takes it out of the address bar, so reloading doesn't show the message again.
+	add_filter( 'removable_query_args', fn( $args ) => array_merge( $args, array( LMSA_EVENTS_SAVED ) ) );
 }
 
 /**
@@ -220,7 +224,7 @@ function lmsa_events_settings_page() {
 					<?php endforeach; ?>
 				</ul>
 			</div>
-		<?php elseif ( isset( $_GET['updated'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only. ?>
+		<?php elseif ( isset( $_GET[ LMSA_EVENTS_SAVED ] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only. ?>
 			<?php if ( lmsa_events_settings_feed_ok() ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Settings saved.', 'lmsa-events' ); ?></p></div>
 			<?php else : ?>
