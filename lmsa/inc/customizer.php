@@ -25,47 +25,17 @@ function lmsa_sanitize_link( $value ) {
 }
 
 /**
- * Clean the event rules for saving (JSON).
- *
- * @param string $value Submitted JSON.
- * @return string
- */
-function lmsa_sanitize_calendar_rules( $value ) {
-	$clean = lmsa_calendar_clean_rules( $value );
-	// Keep invalid rules too (validation blocks the save anyway), so nothing typed is lost.
-	return wp_json_encode( $clean['errors'] ? ( json_decode( (string) $value, true ) ?: array() ) : $clean['rules'] );
-}
-
-/**
- * Check the event rules before they're saved; problems are shown under the list.
- *
- * @param WP_Error $validity Validity object.
- * @param string   $value    Submitted rules.
- * @return WP_Error
- */
-function lmsa_validate_calendar_rules( $validity, $value ) {
-	foreach ( lmsa_calendar_clean_rules( $value )['errors'] as $i => $message ) {
-		$validity->add( 'lmsa_calendar_rules_' . $i, $message );
-	}
-	return $validity;
-}
-
-/**
  * Register sections and controls.
  *
  * @param WP_Customize_Manager $wp_customize Manager.
  */
 function lmsa_customize_register( $wp_customize ) {
-	require_once get_template_directory() . '/inc/class-lmsa-rules-control.php';
 	$defaults = lmsa_option_defaults();
 
 	$add = function ( $key, $section, $label, $type = 'text', $args = array() ) use ( $wp_customize, $defaults ) {
-		$validate = $args['validate_callback'] ?? null;
-		unset( $args['validate_callback'] );
 		$sanitize = array(
 			'text'     => 'sanitize_text_field',
 			'textarea' => 'sanitize_textarea_field',
-			'rules'    => 'lmsa_sanitize_calendar_rules',
 			'url'      => 'lmsa_sanitize_link',
 			'image'    => 'absint',
 		);
@@ -77,26 +47,8 @@ function lmsa_customize_register( $wp_customize ) {
 				'capability'        => 'edit_theme_options',
 				'sanitize_callback' => $sanitize[ $type ] ?? 'sanitize_text_field',
 				'transport'         => 'refresh',
-				'validate_callback' => $validate,
 			)
 		);
-
-		if ( 'rules' === $type ) {
-			$wp_customize->add_control(
-				new LMSA_Rules_Control(
-					$wp_customize,
-					"lmsa_options[{$key}]",
-					array_merge(
-						array(
-							'label'   => $label,
-							'section' => $section,
-						),
-						$args
-					)
-				)
-			);
-			return;
-		}
 
 		if ( 'image' === $type ) {
 			$wp_customize->add_control(
@@ -133,7 +85,7 @@ function lmsa_customize_register( $wp_customize ) {
 		'lmsa_content',
 		array(
 			'title'       => __( 'LMSA Site Content', 'lmsa' ),
-			'description' => __( 'Text, photos, links and the event calendar for the site. Links can be full URLs or site paths such as /membership/.', 'lmsa' ),
+			'description' => __( 'Text, photos, links and (with the LMSA Events plugin) the event calendar for the site. Links can be full URLs or site paths such as /membership/.', 'lmsa' ),
 			'priority'    => 25,
 		)
 	);
@@ -143,8 +95,9 @@ function lmsa_customize_register( $wp_customize ) {
 	$wp_customize->add_section(
 		'lmsa_hero',
 		array(
-			'title' => __( 'Home page: top banner', 'lmsa' ),
-			'panel' => 'lmsa_content',
+			'title'    => __( 'Home page: top banner', 'lmsa' ),
+			'panel'    => 'lmsa_content',
+			'priority' => 10,
 		)
 	);
 	$add( 'hero_eyebrow', 'lmsa_hero', __( 'Small line above the heading', 'lmsa' ) );
@@ -157,34 +110,13 @@ function lmsa_customize_register( $wp_customize ) {
 	$add( 'cta2_label', 'lmsa_hero', __( 'Second button label', 'lmsa' ) );
 	$add( 'cta2_url', 'lmsa_hero', __( 'Second button link', 'lmsa' ), 'url' );
 
-	// Events.
-	$wp_customize->add_section(
-		'lmsa_events',
-		array(
-			'title'       => __( 'Home page: upcoming events', 'lmsa' ),
-			'panel'       => 'lmsa_content',
-			'description' => __( 'Events come from the club calendar automatically: add, move or cancel them in Google Calendar and the site updates within an hour.', 'lmsa' ),
-		)
-	);
-	$add( 'calendar_feed', 'lmsa_events', __( 'Calendar feed (iCal address)', 'lmsa' ), 'url', array( 'description' => __( 'In Google Calendar: Settings › the club calendar › “Public address in iCal format”. If it can’t be reached, the last copy loaded is shown.', 'lmsa' ) ) );
-	$add(
-		'calendar_rules',
-		'lmsa_events',
-		__( 'Event labels and links', 'lmsa' ),
-		'rules',
-		array(
-			'description'       => __( 'Each rule looks at the event title and can give the event a label (like “Regatta”), a link, or both, or hide it (for holidays typed into the calendar). Rules are checked from the top: an event gets the label of the first matching rule that has a label, and the link of the first matching rule that has a link. Use the arrows to change the order. Any matching hide rule hides the event, whatever its position. A link in the event’s Google Calendar description always wins. Capitals are ignored.', 'lmsa' ),
-			'validate_callback' => 'lmsa_validate_calendar_rules',
-		)
-	);
-	$add( 'calendar_default_label', 'lmsa_events', __( 'Label when no rule matches', 'lmsa' ), 'text', array( 'description' => __( 'Leave empty to show no label on those events.', 'lmsa' ) ) );
-
 	// About + club details.
 	$wp_customize->add_section(
 		'lmsa_club',
 		array(
-			'title' => __( 'Club details', 'lmsa' ),
-			'panel' => 'lmsa_content',
+			'title'    => __( 'Club details', 'lmsa' ),
+			'panel'    => 'lmsa_content',
+			'priority' => 30, // After the LMSA Events plugin's "Home page: upcoming events" (20).
 		)
 	);
 	$add( 'about_heading', 'lmsa_club', __( 'Home page: about heading', 'lmsa' ) );

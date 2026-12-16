@@ -352,6 +352,9 @@ function lmsa_event_card( $event ) {
  * @param int $limit Number of results.
  */
 function lmsa_results_list( $limit = 4 ) {
+	if ( ! lmsa_has_events() ) {
+		return; // The LMSA Events plugin finds the results; without it the card just links to the page.
+	}
 	$results = lmsa_latest_results( $limit );
 	if ( ! $results ) {
 		echo '<p class="small">' . esc_html__( 'Results are posted after each race.', 'lmsa' ) . '</p>';
@@ -365,7 +368,7 @@ function lmsa_results_list( $limit = 4 ) {
 			esc_html( $r['title'] ),
 			$r['is_pdf'] ? '<span class="result-type">PDF</span>' : '',
 			lmsa_icon( $r['is_pdf'] ? 'download' : 'arrow', 18 ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			esc_attr( lmsa_live_result( $r )['id'] )
+			esc_attr( lmsa_live_result_id( $r ) )
 		);
 	}
 	echo '</ul>';

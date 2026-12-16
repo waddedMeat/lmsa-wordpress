@@ -13,8 +13,7 @@ define( 'LMSA_VERSION', '1.0.3' );
 const LMSA_FONTS = 'assets/css/fonts.css';
 
 require get_template_directory() . '/inc/options.php';
-require get_template_directory() . '/inc/calendar.php';
-require get_template_directory() . '/inc/live.php';
+require get_template_directory() . '/inc/events.php';
 require get_template_directory() . '/inc/customizer.php';
 require get_template_directory() . '/inc/template-tags.php';
 require get_template_directory() . '/inc/class-lmsa-github-updater.php';
@@ -53,6 +52,10 @@ function lmsa_setup() {
 
 	// The LMSA Notices plugin's bar is placed by header.php rather than at the top of <body>.
 	add_theme_support( 'lmsa-notices' );
+
+	// The home page shows the LMSA Events plugin's events and results itself (see inc/events.php),
+	// so the plugin doesn't add its own lists there.
+	add_theme_support( 'lmsa-events' );
 
 	register_nav_menus(
 		array(

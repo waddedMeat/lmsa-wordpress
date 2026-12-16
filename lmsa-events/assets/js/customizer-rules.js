@@ -1,11 +1,11 @@
 /**
  * Event rules Customizer control: edits the label/link rules as rows and saves them as JSON.
  * Each rule: { type: 'exact'|'contains'|'regex', pattern, label, highlight, link, hide }. Matching mirrors
- * lmsa_calendar_classify() in PHP: any matching hide rule hides the event; otherwise label and link
+ * lmsa_events_calendar_classify() in PHP: any matching hide rule hides the event; otherwise label and link
  * each come from the first matching rule that sets one.
  */
 ( function ( api ) {
-	const t = ( window.lmsaRules && window.lmsaRules.i18n ) || {};
+	const t = ( window.lmsaEventsRules && window.lmsaEventsRules.i18n ) || {};
 	const fmt = ( s, ...a ) => a.reduce( ( out, v, i ) => out.split( `%${ i + 1 }$d` ).join( v ).split( `%${ i + 1 }$s` ).join( v ), s ).replace( '%d', a[ 0 ] );
 
 	const blank = () => ( { type: 'contains', pattern: '', label: '', highlight: false, link: '', hide: false } );
@@ -73,7 +73,7 @@
 		return node;
 	}
 
-	api.controlConstructor.lmsa_rules = api.Control.extend( {
+	api.controlConstructor.lmsa_events_rules = api.Control.extend( {
 		ready() {
 			const control = this;
 			const box = control.container.find( '.lmsa-rules' )[ 0 ];
@@ -186,7 +186,7 @@
 			}
 
 			function defaultLabel() {
-				const id = window.lmsaRules && window.lmsaRules.defaultSetting;
+				const id = window.lmsaEventsRules && window.lmsaEventsRules.defaultSetting;
 				const value = id && api.has( id ) ? String( api( id ).get() ).trim() : '';
 				return value ? t.testDefault.replace( '%s', value ) : t.testNoLabel;
 			}
@@ -219,7 +219,7 @@
 			render();
 
 			// The tester mentions the default label, so refresh it when that field changes.
-			const defaultId = window.lmsaRules && window.lmsaRules.defaultSetting;
+			const defaultId = window.lmsaEventsRules && window.lmsaEventsRules.defaultSetting;
 			if ( defaultId ) {
 				api( defaultId, ( s ) => s.bind( runTest ) );
 			}

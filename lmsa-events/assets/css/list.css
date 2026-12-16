@@ -1,0 +1,61 @@
+/* The plugin's event and result lists. Plain on purpose: they take the theme's fonts and colors. */
+
+.lmsa-events-home {
+	display: grid;
+	gap: 1.5rem 2.5rem;
+	margin-block: 0 2rem;
+}
+
+@media (min-width: 720px) {
+	.lmsa-events-home {
+		grid-template-columns: 3fr 2fr;
+	}
+}
+
+.lmsa-events-heading {
+	margin-block: 0 0.5em;
+}
+
+.lmsa-events-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.lmsa-events-list > li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.15rem 0.6rem;
+	padding-block: 0.6rem;
+	border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.lmsa-events-when {
+	flex-basis: 100%;
+	font-size: 0.875em;
+	opacity: 0.75;
+}
+
+.lmsa-events-title {
+	font-weight: 600;
+}
+
+.lmsa-events-tag {
+	padding: 0.05em 0.5em;
+	border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+	border-radius: 999px;
+	font-size: 0.75em;
+	white-space: nowrap;
+}
+
+.lmsa-events-tag.is-highlighted {
+	border-color: currentColor;
+	font-weight: 600;
+}
+
+.lmsa-events-empty,
+.lmsa-events-more {
+	margin-block: 0.75rem 0;
+	font-size: 0.9375em;
+}

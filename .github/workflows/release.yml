@@ -26,6 +26,7 @@ jobs:
           mkdir build
           git archive --format=zip --prefix=lmsa/ -o build/lmsa-theme.zip "$GITHUB_REF_NAME:lmsa"
           git archive --format=zip --prefix=lmsa-notices/ -o build/lmsa-notices-plugin.zip "$GITHUB_REF_NAME:lmsa-notices"
+          git archive --format=zip --prefix=lmsa-events/ -o build/lmsa-events-plugin.zip "$GITHUB_REF_NAME:lmsa-events"
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -33,4 +34,4 @@ jobs:
         run: |
           notes="release-notes/$GITHUB_REF_NAME.md"
           if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set --; fi
-          gh release create "$GITHUB_REF_NAME" build/lmsa-theme.zip build/lmsa-notices-plugin.zip --title "$GITHUB_REF_NAME" "$@" --generate-notes --verify-tag
+          gh release create "$GITHUB_REF_NAME" build/lmsa-theme.zip build/lmsa-notices-plugin.zip build/lmsa-events-plugin.zip --title "$GITHUB_REF_NAME" "$@" --generate-notes --verify-tag

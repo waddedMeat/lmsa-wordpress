@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Publish a new version of the LMSA theme and LMSA Notices plugin: scripts/release.sh 1.2.0 [notes.md]
+# Publish a new version of the LMSA theme and the LMSA Notices and LMSA Events plugins: scripts/release.sh 1.2.0 [notes.md]
 # Release notes are required: write them in release-notes/v1.2.0.md, or pass a Markdown file that is
-# copied there. Sets the version in both, commits (with the notes), tags v1.2.0 and pushes. GitHub
+# copied there. Sets the version in all three, commits (with the notes), tags v1.2.0 and pushes. GitHub
 # Actions then checks the code on PHP 8.1–8.3 and publishes a release with the notes and with
-# lmsa-theme.zip and lmsa-notices-plugin.zip attached, which sites pick up in Dashboard › Updates
+# lmsa-theme.zip, lmsa-notices-plugin.zip and lmsa-events-plugin.zip attached, which sites pick up in Dashboard › Updates
 # (the notes show under "View details").
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -37,13 +37,14 @@ fi
 sed -i -E "s/^Version:.*/Version: $version/" lmsa/style.css
 sed -i -E "s/^define\( 'LMSA_VERSION', '[^']+' \);/define( 'LMSA_VERSION', '$version' );/" lmsa/functions.php
 sed -i -E "s/^ \* Version:.*/ * Version: $version/" lmsa-notices/lmsa-notices.php
+sed -i -E "s/^ \* Version:.*/ * Version: $version/" lmsa-events/lmsa-events.php
 scripts/check-versions.sh "$version"
 if [ "$source_notes" != "$notes" ]; then
   mkdir -p release-notes
   cp "$source_notes" "$notes"
 fi
 
-git add lmsa/style.css lmsa/functions.php lmsa-notices/lmsa-notices.php "$notes"
+git add lmsa/style.css lmsa/functions.php lmsa-notices/lmsa-notices.php lmsa-events/lmsa-events.php "$notes"
 # Nothing to commit when the code and notes are already committed at this version.
 if ! git diff --cached --quiet; then
   git commit -qm "Release v$version"

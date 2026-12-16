@@ -2,38 +2,41 @@
 /**
  * Upcoming events from the club's public calendar feed (iCal / .ics, e.g. Google Calendar).
  *
- * The feed is fetched once an hour in the background (see live.php) and cached. Repeating
+ * The feed is fetched once an hour in the background (see inc/live.php) and cached. Repeating
  * events (weekly and monthly series), skipped dates and moved or cancelled single dates are
  * handled. If the feed can't be reached, the last good copy is used.
  *
- * @package LMSA
+ * @package LMSA_Events
  */
 
 defined( 'ABSPATH' ) || exit;
 
-const LMSA_CAL_CACHE      = 'lmsa_calendar_events';
-const LMSA_CAL_LAST_GOOD  = 'lmsa_calendar_last_good';
-const LMSA_CAL_HORIZON    = '+13 months';
-const LMSA_CAL_MAX_EVENTS = 60;
+// Stored under the LMSA theme's names (up to 1.0.x), so the cached calendar and the last good copy
+// carry over when the plugin takes over.
+const LMSA_EVENTS_CAL_CACHE      = 'lmsa_calendar_events';
+const LMSA_EVENTS_CAL_LAST_GOOD  = 'lmsa_calendar_last_good';
+const LMSA_EVENTS_CAL_MAX_BYTES  = 5 * MB_IN_BYTES; // Far more than the club calendar (about 300 KB); a bigger download is refused.
+const LMSA_EVENTS_CAL_HORIZON    = '+13 months';
+const LMSA_EVENTS_CAL_MAX_EVENTS = 60;
 
 /**
  * Upcoming occurrences from the feed, soonest first.
  *
  * @return array[]|null Raw occurrences (start, end, time, title, text, url), or null when no feed is set or none could ever be loaded.
  */
-function lmsa_calendar_occurrences() {
-	$feed = trim( (string) lmsa_opt( 'calendar_feed' ) );
+function lmsa_events_calendar_occurrences() {
+	$feed = trim( (string) lmsa_events_opt( 'calendar_feed' ) );
 	if ( '' === $feed ) {
 		return null;
 	}
-	$cached = get_transient( lmsa_calendar_cache_key( $feed ) );
+	$cached = get_transient( lmsa_events_calendar_cache_key( $feed ) );
 	if ( is_array( $cached ) ) {
 		return $cached;
 	}
 	if ( 'unavailable' === $cached ) {
 		return null;
 	}
-	return lmsa_calendar_load( $feed );
+	return lmsa_events_calendar_load( $feed );
 }
 
 /**
@@ -42,14 +45,14 @@ function lmsa_calendar_occurrences() {
  * @param string $feed Feed URL.
  * @return string
  */
-function lmsa_calendar_cache_key( $feed ) {
-	return LMSA_CAL_CACHE . '_' . md5( $feed );
+function lmsa_events_calendar_cache_key( $feed ) {
+	return LMSA_EVENTS_CAL_CACHE . '_' . md5( $feed );
 }
 
 /**
  * Fetch the feed now and cache what it holds.
  *
- * The cached copy lasts 90 minutes, so the hourly background refresh (see live.php) replaces it
+ * The cached copy lasts 90 minutes, so the hourly background refresh (see inc/live.php) replaces it
  * before it runs out and visitors never wait for the feed. Without that refresh, the first page
  * view after it runs out fetches the feed, as before.
  *
@@ -58,13 +61,13 @@ function lmsa_calendar_cache_key( $feed ) {
  *                        cached copy until it runs out.
  * @return array[]|null Occurrences, or null if none could be loaded.
  */
-function lmsa_calendar_load( $feed, $refresh = false ) {
-	$key    = lmsa_calendar_cache_key( $feed );
-	$events = lmsa_calendar_fetch( $feed );
+function lmsa_events_calendar_load( $feed, $refresh = false ) {
+	$key    = lmsa_events_calendar_cache_key( $feed );
+	$events = lmsa_events_calendar_fetch( $feed );
 	if ( is_array( $events ) ) {
 		set_transient( $key, $events, 90 * MINUTE_IN_SECONDS );
 		update_option(
-			LMSA_CAL_LAST_GOOD,
+			LMSA_EVENTS_CAL_LAST_GOOD,
 			array(
 				'feed'    => $feed,
 				'events'  => $events,
@@ -83,7 +86,7 @@ function lmsa_calendar_load( $feed, $refresh = false ) {
 	}
 
 	// Feed unavailable: use the last good copy, and wait 10 minutes before trying again.
-	$last   = get_option( LMSA_CAL_LAST_GOOD );
+	$last   = get_option( LMSA_EVENTS_CAL_LAST_GOOD );
 	$events = ( is_array( $last ) && ( $last['feed'] ?? '' ) === $feed ) ? $last['events'] : null;
 	set_transient( $key, $events ?? 'unavailable', 10 * MINUTE_IN_SECONDS );
 	return $events;
@@ -92,10 +95,10 @@ function lmsa_calendar_load( $feed, $refresh = false ) {
 /**
  * Background refresh: fetch the feed whether or not the cached copy has run out.
  */
-function lmsa_calendar_refresh() {
-	$feed = trim( (string) lmsa_opt( 'calendar_feed' ) );
+function lmsa_events_calendar_refresh() {
+	$feed = trim( (string) lmsa_events_opt( 'calendar_feed' ) );
 	if ( '' !== $feed ) {
-		lmsa_calendar_load( $feed, true );
+		lmsa_events_calendar_load( $feed, true );
 	}
 }
 
@@ -105,23 +108,25 @@ function lmsa_calendar_refresh() {
  * @param string $feed Feed URL (webcal:// is accepted).
  * @return array[]|null Occurrences, or null on failure.
  */
-function lmsa_calendar_fetch( $feed ) {
+function lmsa_events_calendar_fetch( $feed ) {
 	$url      = preg_replace( '#^webcal://#i', 'https://', $feed );
 	$response = wp_safe_remote_get(
 		$url,
 		array(
-			'timeout'     => 8,
-			'redirection' => 3,
+			'timeout'             => 8,
+			'redirection'         => 3,
+			'limit_response_size' => LMSA_EVENTS_CAL_MAX_BYTES + 1,
 		)
 	);
 	if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
 		return null;
 	}
 	$body = wp_remote_retrieve_body( $response );
-	if ( false === strpos( $body, 'BEGIN:VCALENDAR' ) ) {
+	// A whole calendar only: a cut-off download (too big, or the connection dropped) would lose events.
+	if ( strlen( $body ) > LMSA_EVENTS_CAL_MAX_BYTES || false === strpos( $body, 'BEGIN:VCALENDAR' ) || false === strpos( $body, 'END:VCALENDAR' ) ) {
 		return null;
 	}
-	return lmsa_calendar_parse( $body );
+	return lmsa_events_calendar_parse( $body );
 }
 
 /**
@@ -131,7 +136,7 @@ function lmsa_calendar_fetch( $feed ) {
  * @param DateTimeImmutable|null $from Start of the window (defaults to the start of today).
  * @return array[]
  */
-function lmsa_calendar_parse( $ics, $from = null ) {
+function lmsa_events_calendar_parse( $ics, $from = null ) {
 	// Work in the calendar's own time zone (the club's), not the site setting: repeating events
 	// must be expanded in local time, and a 6 pm race should read 6 pm wherever the server is.
 	$tz = wp_timezone();
@@ -143,7 +148,7 @@ function lmsa_calendar_parse( $ics, $from = null ) {
 		}
 	}
 	$from  = $from ? $from->setTimezone( $tz )->setTime( 0, 0 ) : new DateTimeImmutable( 'today', $tz );
-	$until = $from->modify( LMSA_CAL_HORIZON );
+	$until = $from->modify( LMSA_EVENTS_CAL_HORIZON );
 
 	// Unfold continuation lines, then split into VEVENT blocks.
 	$ics = preg_replace( "/\r?\n[ \t]/", '', str_replace( "\r\n", "\n", $ics ) );
@@ -154,7 +159,7 @@ function lmsa_calendar_parse( $ics, $from = null ) {
 	$masters   = array();
 	$overrides = array();
 	foreach ( $blocks[1] as $block ) {
-		$ev = lmsa_calendar_read_event( $block, $tz );
+		$ev = lmsa_events_calendar_read_event( $block, $tz );
 		if ( ! $ev ) {
 			continue;
 		}
@@ -174,22 +179,22 @@ function lmsa_calendar_parse( $ics, $from = null ) {
 		// timed events last a fixed number of seconds.
 		$days     = $ev['all_day'] ? (int) $ev['start']->diff( $ev['end'] )->days : 0;
 		$duration = $ev['end']->getTimestamp() - $ev['start']->getTimestamp();
-		$starts   = $ev['rrule'] ? lmsa_calendar_expand( $ev['start'], $ev['rrule'], $until, $from ) : array( $ev['start'] );
+		$starts   = $ev['rrule'] ? lmsa_events_calendar_expand( $ev['start'], $ev['rrule'], $until, $from ) : array( $ev['start'] );
 
 		foreach ( $starts as $start ) {
-			$rid = lmsa_calendar_key( $start, $ev['all_day'] );
+			$rid = lmsa_events_calendar_key( $start, $ev['all_day'] );
 			if ( isset( $ev['exdates'][ $rid ] ) || isset( $overrides[ $ev['uid'] ][ $rid ] ) ) {
 				continue;
 			}
 			$end   = $ev['all_day'] ? $start->modify( '+' . $days . ' days' ) : $start->setTimestamp( $start->getTimestamp() + $duration );
-			$out[] = lmsa_calendar_occurrence( $ev, $start, $end );
+			$out[] = lmsa_events_calendar_occurrence( $ev, $start, $end );
 		}
 	}
 	// Moved or edited single dates of a series.
 	foreach ( $overrides as $list ) {
 		foreach ( $list as $ev ) {
 			if ( 'CANCELLED' !== $ev['status'] ) {
-				$out[] = lmsa_calendar_occurrence( $ev, $ev['start'], $ev['end'] );
+				$out[] = lmsa_events_calendar_occurrence( $ev, $ev['start'], $ev['end'] );
 			}
 		}
 	}
@@ -209,7 +214,7 @@ function lmsa_calendar_parse( $ics, $from = null ) {
 			$unique[]   = $o;
 		}
 	}
-	return array_slice( $unique, 0, LMSA_CAL_MAX_EVENTS );
+	return array_slice( $unique, 0, LMSA_EVENTS_CAL_MAX_EVENTS );
 }
 
 /**
@@ -219,7 +224,7 @@ function lmsa_calendar_parse( $ics, $from = null ) {
  * @param DateTimeZone $tz    Calendar time zone.
  * @return array|null
  */
-function lmsa_calendar_read_event( $block, $tz ) {
+function lmsa_events_calendar_read_event( $block, $tz ) {
 	$props = array();
 	foreach ( explode( "\n", trim( $block ) ) as $line ) {
 		if ( ! preg_match( '/^([A-Z-]+)((?:;[^:]*)?):(.*)$/', $line, $m ) ) {
@@ -239,14 +244,14 @@ function lmsa_calendar_read_event( $block, $tz ) {
 		return null;
 	}
 
-	$start = lmsa_calendar_date( $props['DTSTART'][0], $tz );
+	$start = lmsa_events_calendar_date( $props['DTSTART'][0], $tz );
 	if ( ! $start ) {
 		return null;
 	}
 	$all_day = $start['all_day'];
 	$start   = $start['date'];
 
-	$end = ! empty( $props['DTEND'] ) ? lmsa_calendar_date( $props['DTEND'][0], $tz ) : null;
+	$end = ! empty( $props['DTEND'] ) ? lmsa_events_calendar_date( $props['DTEND'][0], $tz ) : null;
 	$end = $end ? $end['date'] : ( $all_day ? $start->modify( '+1 day' ) : $start );
 	if ( $end < $start ) {
 		$end = $start;
@@ -255,7 +260,7 @@ function lmsa_calendar_read_event( $block, $tz ) {
 	$exdates = array();
 	foreach ( $props['EXDATE'] ?? array() as $ex ) {
 		foreach ( explode( ',', $ex['value'] ) as $value ) {
-			$d = lmsa_calendar_date(
+			$d = lmsa_events_calendar_date(
 				array(
 					'value'  => $value,
 					'params' => $ex['params'],
@@ -263,18 +268,18 @@ function lmsa_calendar_read_event( $block, $tz ) {
 				$tz
 			);
 			if ( $d ) {
-				$exdates[ lmsa_calendar_key( $d['date'], $all_day ) ] = true;
+				$exdates[ lmsa_events_calendar_key( $d['date'], $all_day ) ] = true;
 			}
 		}
 	}
 
 	$rid = '';
 	if ( ! empty( $props['RECURRENCE-ID'] ) ) {
-		$d   = lmsa_calendar_date( $props['RECURRENCE-ID'][0], $tz );
-		$rid = $d ? lmsa_calendar_key( $d['date'], $d['all_day'] ) : '';
+		$d   = lmsa_events_calendar_date( $props['RECURRENCE-ID'][0], $tz );
+		$rid = $d ? lmsa_events_calendar_key( $d['date'], $d['all_day'] ) : '';
 	}
 
-	$text = fn( $k ) => isset( $props[ $k ] ) ? lmsa_calendar_unescape( $props[ $k ][0]['value'] ) : '';
+	$text = fn( $k ) => isset( $props[ $k ] ) ? lmsa_events_calendar_unescape( $props[ $k ][0]['value'] ) : '';
 
 	return array(
 		'uid'           => $text( 'UID' ),
@@ -285,7 +290,7 @@ function lmsa_calendar_read_event( $block, $tz ) {
 		'start'         => $start,
 		'end'           => $end,
 		'all_day'       => $all_day,
-		'rrule'         => isset( $props['RRULE'] ) ? lmsa_calendar_rrule( $props['RRULE'][0]['value'], $tz ) : null,
+		'rrule'         => isset( $props['RRULE'] ) ? lmsa_events_calendar_rrule( $props['RRULE'][0]['value'], $tz ) : null,
 		'exdates'       => $exdates,
 		'recurrence_id' => $rid,
 	);
@@ -299,7 +304,7 @@ function lmsa_calendar_read_event( $block, $tz ) {
  * @param DateTimeZone $tz    Site time zone.
  * @return array{date: DateTimeImmutable, all_day: bool}|null
  */
-function lmsa_calendar_date( $prop, $tz ) {
+function lmsa_events_calendar_date( $prop, $tz ) {
 	$value = trim( $prop['value'] );
 	if ( preg_match( '/^(\d{8})$/', $value ) ) {
 		$d = DateTimeImmutable::createFromFormat( '!Ymd', $value, $tz );
@@ -335,7 +340,7 @@ function lmsa_calendar_date( $prop, $tz ) {
  * @param bool              $all_day Whether it is a date without a time.
  * @return string
  */
-function lmsa_calendar_key( $d, $all_day ) {
+function lmsa_events_calendar_key( $d, $all_day ) {
 	return $all_day ? $d->format( 'Ymd' ) : $d->format( 'Ymd\THi' );
 }
 
@@ -345,7 +350,7 @@ function lmsa_calendar_key( $d, $all_day ) {
  * @param string $s Text.
  * @return string
  */
-function lmsa_calendar_unescape( $s ) {
+function lmsa_events_calendar_unescape( $s ) {
 	return strtr(
 		$s,
 		array(
@@ -365,7 +370,7 @@ function lmsa_calendar_unescape( $s ) {
  * @param DateTimeZone $tz   Site time zone.
  * @return array|null
  */
-function lmsa_calendar_rrule( $rule, $tz ) {
+function lmsa_events_calendar_rrule( $rule, $tz ) {
 	$parts = array();
 	foreach ( explode( ';', $rule ) as $p ) {
 		list( $k, $v ) = array_pad( explode( '=', $p, 2 ), 2, '' );
@@ -377,7 +382,7 @@ function lmsa_calendar_rrule( $rule, $tz ) {
 	}
 	$until = null;
 	if ( ! empty( $parts['UNTIL'] ) ) {
-		$u     = lmsa_calendar_date(
+		$u     = lmsa_events_calendar_date(
 			array(
 				'value'  => $parts['UNTIL'],
 				'params' => array(),
@@ -419,7 +424,7 @@ function lmsa_calendar_rrule( $rule, $tz ) {
  * @param DateTimeImmutable|null $from    Start of the window that's wanted (optional).
  * @return DateTimeImmutable[]
  */
-function lmsa_calendar_expand( $start, $rule, $horizon, $from = null ) {
+function lmsa_events_calendar_expand( $start, $rule, $horizon, $from = null ) {
 	$days  = array(
 		'SU' => 0,
 		'MO' => 1,
@@ -484,7 +489,7 @@ function lmsa_calendar_expand( $start, $rule, $horizon, $from = null ) {
 				$month = $start->modify( 'first day of this month' )->modify( '+' . ( $i * $rule['interval'] ) . ' months' );
 				if ( $rule['byday'] ) {
 					foreach ( $rule['byday'] as list( $ord, $day ) ) {
-						$candidates = array_merge( $candidates, lmsa_calendar_month_weekdays( $month, $days[ $day ], $ord ) );
+						$candidates = array_merge( $candidates, lmsa_events_calendar_month_weekdays( $month, $days[ $day ], $ord ) );
 					}
 				} else {
 					foreach ( $rule['bymonthday'] ?: array( (int) $start->format( 'j' ) ) as $md ) {
@@ -528,7 +533,7 @@ function lmsa_calendar_expand( $start, $rule, $horizon, $from = null ) {
  * @param int               $ord     Ordinal.
  * @return DateTimeImmutable[]
  */
-function lmsa_calendar_month_weekdays( $month, $weekday, $ord ) {
+function lmsa_events_calendar_month_weekdays( $month, $weekday, $ord ) {
 	$first = $month->modify( 'first day of this month' );
 	$d     = $first->modify( '+' . ( ( $weekday - (int) $first->format( 'w' ) + 7 ) % 7 ) . ' days' );
 	$all   = array();
@@ -551,7 +556,7 @@ function lmsa_calendar_month_weekdays( $month, $weekday, $ord ) {
  * @param DateTimeImmutable $end   Occurrence end.
  * @return array
  */
-function lmsa_calendar_occurrence( $ev, $start, $end ) {
+function lmsa_events_calendar_occurrence( $ev, $start, $end ) {
 	// All-day DTEND is exclusive; timed events ending at midnight also belong to the previous day.
 	$last = ( $ev['all_day'] || ( $end > $start && '00:00' === $end->format( 'H:i' ) ) ) ? $end->modify( '-1 day' ) : $end;
 	if ( $last < $start ) {
@@ -584,7 +589,7 @@ function lmsa_calendar_occurrence( $ev, $start, $end ) {
  *
  * @return array[]
  */
-function lmsa_calendar_default_rules() {
+function lmsa_events_calendar_default_rules() {
 	$r    = fn( $type, $pattern, $label, $highlight, $link ) => compact( 'type', 'pattern', 'label', 'highlight', 'link' ) + array( 'hide' => false );
 	$hide = fn( $title ) => array(
 		'type'      => 'exact',
@@ -631,14 +636,14 @@ function lmsa_calendar_default_rules() {
  * @param mixed $value JSON string or array.
  * @return array{rules: array[], errors: string[]}
  */
-function lmsa_calendar_clean_rules( $value ) {
+function lmsa_events_calendar_clean_rules( $value ) {
 	$list   = is_string( $value ) ? json_decode( $value, true ) : $value;
 	$rules  = array();
 	$errors = array();
 	if ( ! is_array( $list ) ) {
 		return array(
 			'rules'  => array(),
-			'errors' => '' === trim( (string) $value ) ? array() : array( __( 'The rules could not be read.', 'lmsa' ) ),
+			'errors' => '' === trim( (string) $value ) ? array() : array( __( 'The rules could not be read.', 'lmsa-events' ) ),
 		);
 	}
 
@@ -669,25 +674,25 @@ function lmsa_calendar_clean_rules( $value ) {
 		$ok = true;
 		if ( '' === $rule['pattern'] ) {
 			/* translators: %d: rule number. */
-			$errors[] = sprintf( __( 'Rule %d: enter the text or expression to look for in the event title.', 'lmsa' ), $n );
+			$errors[] = sprintf( __( 'Rule %d: enter the text or expression to look for in the event title.', 'lmsa-events' ), $n );
 			$ok       = false;
-		} elseif ( 'regex' === $rule['type'] && false === @preg_match( lmsa_calendar_regex( $rule['pattern'] ), '' ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- validity test.
+		} elseif ( 'regex' === $rule['type'] && false === @preg_match( lmsa_events_calendar_regex( $rule['pattern'] ), '' ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- validity test.
 			/* translators: 1: rule number, 2: expression. */
-			$errors[] = sprintf( __( 'Rule %1$d: “%2$s” is not a valid regular expression.', 'lmsa' ), $n, $rule['pattern'] );
+			$errors[] = sprintf( __( 'Rule %1$d: “%2$s” is not a valid regular expression.', 'lmsa-events' ), $n, $rule['pattern'] );
 			$ok       = false;
 		}
 		if ( '' === $rule['label'] && '' === $rule['link'] && ! $rule['hide'] ) {
 			/* translators: %d: rule number. */
-			$errors[] = sprintf( __( 'Rule %d: give it a label or a link, or tick “Hide these events”.', 'lmsa' ), $n );
+			$errors[] = sprintf( __( 'Rule %d: give it a label or a link, or tick “Hide these events”.', 'lmsa-events' ), $n );
 			$ok       = false;
 		}
 		if ( '' !== $rule['link'] && ! preg_match( '#^(https?://|/)#i', $rule['link'] ) ) {
 			/* translators: %d: rule number. */
-			$errors[] = sprintf( __( 'Rule %d: the link must start with / (a page on this site) or https://', 'lmsa' ), $n );
+			$errors[] = sprintf( __( 'Rule %d: the link must start with / (a page on this site) or https://', 'lmsa-events' ), $n );
 			$ok       = false;
 		}
 		if ( $ok ) {
-			$rule['link'] = lmsa_sanitize_link( $rule['link'] );
+			$rule['link'] = lmsa_events_sanitize_link( $rule['link'] );
 			$rules[]      = $rule;
 		}
 	}
@@ -704,7 +709,7 @@ function lmsa_calendar_clean_rules( $value ) {
  * @param string $pattern Expression without delimiters.
  * @return string
  */
-function lmsa_calendar_regex( $pattern ) {
+function lmsa_events_calendar_regex( $pattern ) {
 	return "\x01" . str_replace( "\x01", '', $pattern ) . "\x01iu";
 }
 
@@ -713,12 +718,12 @@ function lmsa_calendar_regex( $pattern ) {
  *
  * @return array[]
  */
-function lmsa_calendar_rules() {
+function lmsa_events_calendar_rules() {
 	static $cache = array();
-	$saved = lmsa_opt( 'calendar_rules' );
+	$saved = lmsa_events_opt( 'calendar_rules' );
 	$key   = md5( is_string( $saved ) ? $saved : wp_json_encode( $saved ) );
 	if ( ! isset( $cache[ $key ] ) ) {
-		$cache[ $key ] = lmsa_calendar_clean_rules( $saved )['rules'];
+		$cache[ $key ] = lmsa_events_calendar_clean_rules( $saved )['rules'];
 	}
 	return $cache[ $key ];
 }
@@ -730,13 +735,13 @@ function lmsa_calendar_rules() {
  * @param string $title Event title.
  * @return bool
  */
-function lmsa_calendar_rule_matches( $rule, $title ) {
+function lmsa_events_calendar_rule_matches( $rule, $title ) {
 	if ( 'exact' === $rule['type'] ) {
 		$norm = fn( $s ) => mb_strtolower( trim( preg_replace( '/\s+/u', ' ', str_replace( '\'', '’', $s ) ) ) );
 		return $norm( $title ) === $norm( $rule['pattern'] );
 	}
 	if ( 'regex' === $rule['type'] ) {
-		return 1 === @preg_match( lmsa_calendar_regex( $rule['pattern'] ), $title ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- checked on save; skip quietly if it ever fails.
+		return 1 === @preg_match( lmsa_events_calendar_regex( $rule['pattern'] ), $title ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- checked on save; skip quietly if it ever fails.
 	}
 	return false !== mb_stripos( $title, $rule['pattern'] );
 }
@@ -749,10 +754,10 @@ function lmsa_calendar_rule_matches( $rule, $title ) {
  * @param array $o Occurrence (title, url).
  * @return array{tag: string, is_regatta: bool, url: string, hidden: bool}
  */
-function lmsa_calendar_classify( $o ) {
-	$rules = lmsa_calendar_rules();
+function lmsa_events_calendar_classify( $o ) {
+	$rules = lmsa_events_calendar_rules();
 	foreach ( $rules as $rule ) {
-		if ( $rule['hide'] && lmsa_calendar_rule_matches( $rule, $o['title'] ) ) {
+		if ( $rule['hide'] && lmsa_events_calendar_rule_matches( $rule, $o['title'] ) ) {
 			return array(
 				'tag'        => '',
 				'is_regatta' => false,
@@ -772,7 +777,7 @@ function lmsa_calendar_classify( $o ) {
 		if ( ( '' !== $tag || '' === $rule['label'] ) && ( '' !== $url || '' === $rule['link'] ) ) {
 			continue; // This rule has nothing left to contribute.
 		}
-		if ( ! lmsa_calendar_rule_matches( $rule, $o['title'] ) ) {
+		if ( ! lmsa_events_calendar_rule_matches( $rule, $o['title'] ) ) {
 			continue;
 		}
 		if ( '' === $tag && '' !== $rule['label'] ) {
@@ -780,14 +785,14 @@ function lmsa_calendar_classify( $o ) {
 			$highlight = $rule['highlight'];
 		}
 		if ( '' === $url && '' !== $rule['link'] ) {
-			$url = lmsa_url( $rule['link'] );
+			$url = lmsa_events_url( $rule['link'] );
 		}
 		if ( '' !== $tag && '' !== $url ) {
 			break;
 		}
 	}
 	return array(
-		'tag'        => '' !== $tag ? $tag : trim( (string) lmsa_opt( 'calendar_default_label' ) ),
+		'tag'        => '' !== $tag ? $tag : trim( (string) lmsa_events_opt( 'calendar_default_label' ) ),
 		'is_regatta' => $highlight,
 		'url'        => $url,
 		'hidden'     => false,
@@ -797,12 +802,10 @@ function lmsa_calendar_classify( $o ) {
 /**
  * Clear the cached feed so the next page view fetches it again (used on Customizer save).
  */
-function lmsa_calendar_flush() {
+function lmsa_events_calendar_flush() {
 	global $wpdb;
-	delete_transient( lmsa_calendar_cache_key( trim( (string) lmsa_opt( 'calendar_feed' ) ) ) );
-	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", '_transient_' . LMSA_CAL_CACHE . '%', '_transient_timeout_' . LMSA_CAL_CACHE . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-	if ( function_exists( 'wp_cache_supports' ) && wp_cache_supports( 'flush_group' ) ) {
-		wp_cache_flush_group( 'transient' );
-	}
+	delete_transient( lmsa_events_calendar_cache_key( trim( (string) lmsa_events_opt( 'calendar_feed' ) ) ) );
+	// Copies for feeds used before (the cache key includes the feed); with an object cache they
+	// aren't in the database and simply run out within 90 minutes.
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( '_transient_' . LMSA_EVENTS_CAL_CACHE ) . '%', $wpdb->esc_like( '_transient_timeout_' . LMSA_EVENTS_CAL_CACHE ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 }
-add_action( 'customize_save_after', 'lmsa_calendar_flush' );
