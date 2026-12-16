@@ -61,6 +61,7 @@ function lmsa_events_boot() {
 	if ( is_admin() ) {
 		require_once __DIR__ . '/inc/admin.php';
 		add_action( 'admin_menu', 'lmsa_events_admin_menu' );
+		add_action( 'wp_ajax_lmsa_events_test', 'lmsa_events_settings_test' );
 		add_filter( 'plugin_action_links_' . plugin_basename( LMSA_EVENTS_FILE ), 'lmsa_events_settings_link' );
 	}
 

@@ -672,57 +672,71 @@ function lmsa_events_calendar_clean_rules( $value ) {
 		);
 	}
 
-	$text = fn( $v ) => trim( preg_replace( '/[\x00-\x1F\x7F]/u', '', wp_check_invalid_utf8( (string) $v ) ) );
-	$n    = 0;
-	foreach ( array_values( $list ) as $row ) {
-		if ( ! is_array( $row ) ) {
+	$n = 0;
+	foreach ( $list as $row ) {
+		$clean = lmsa_events_calendar_clean_rule( $row );
+		if ( null === $clean ) {
 			continue;
 		}
-		$rule = array(
-			'type'      => in_array( $row['type'] ?? '', array( 'exact', 'regex' ), true ) ? $row['type'] : 'contains',
-			'pattern'   => $text( $row['pattern'] ?? '' ),
-			'label'     => sanitize_text_field( (string) ( $row['label'] ?? '' ) ),
-			'highlight' => ! empty( $row['highlight'] ),
-			'link'      => trim( (string) ( $row['link'] ?? '' ) ),
-			'hide'      => ! empty( $row['hide'] ),
-		);
-		if ( $rule['hide'] ) {
-			// A hidden event shows nothing, so a hide rule's label and link don't apply.
-			$rule['label']     = '';
-			$rule['link']      = '';
-			$rule['highlight'] = false;
-		}
-		if ( '' === $rule['pattern'] && '' === $rule['label'] && '' === $rule['link'] && ! $rule['hide'] ) {
-			continue; // An empty row: ignore it.
-		}
 		++$n;
-		$ok = true;
-		if ( '' === $rule['pattern'] ) {
-			/* translators: %d: rule number. */
-			$errors[] = sprintf( __( 'Rule %d: enter the text or expression to look for in the event title.', 'lmsa-events' ), $n );
-			$ok       = false;
-		} elseif ( 'regex' === $rule['type'] && false === @preg_match( lmsa_events_calendar_regex( $rule['pattern'] ), '' ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- validity test.
-			/* translators: 1: rule number, 2: expression. */
-			$errors[] = sprintf( __( 'Rule %1$d: “%2$s” is not a valid regular expression.', 'lmsa-events' ), $n, $rule['pattern'] );
-			$ok       = false;
+		foreach ( $clean['errors'] as $message ) {
+			/* translators: 1: rule number, 2: what's wrong with it. */
+			$errors[] = sprintf( __( 'Rule %1$d: %2$s', 'lmsa-events' ), $n, $message );
 		}
-		if ( '' === $rule['label'] && '' === $rule['link'] && ! $rule['hide'] ) {
-			/* translators: %d: rule number. */
-			$errors[] = sprintf( __( 'Rule %d: give it a label or a link, or tick “Hide these events”.', 'lmsa-events' ), $n );
-			$ok       = false;
-		}
-		if ( '' !== $rule['link'] && ! preg_match( '#^(https?://|/)#i', $rule['link'] ) ) {
-			/* translators: %d: rule number. */
-			$errors[] = sprintf( __( 'Rule %d: the link must start with / (a page on this site) or https://', 'lmsa-events' ), $n );
-			$ok       = false;
-		}
-		if ( $ok ) {
-			$rule['link'] = lmsa_events_sanitize_link( $rule['link'] );
-			$rules[]      = $rule;
+		if ( ! $clean['errors'] ) {
+			$rules[] = $clean['rule'];
 		}
 	}
 	return array(
 		'rules'  => $rules,
+		'errors' => $errors,
+	);
+}
+
+/**
+ * Clean and check one event rule. A rule with no label, link or hide is allowed: it has no effect.
+ *
+ * @param mixed $row Rule as submitted.
+ * @return array{rule: array, errors: array<string, string>}|null The rule and what's wrong with it, by
+ *                                                                field; null for an empty row, which is ignored.
+ */
+function lmsa_events_calendar_clean_rule( $row ) {
+	if ( ! is_array( $row ) ) {
+		return null;
+	}
+	$text = fn( $v ) => is_scalar( $v ) ? trim( preg_replace( '/[\x00-\x1F\x7F]/u', '', wp_check_invalid_utf8( (string) $v ) ) ) : '';
+	$rule = array(
+		'type'      => in_array( $row['type'] ?? '', array( 'exact', 'regex' ), true ) ? $row['type'] : 'contains',
+		'pattern'   => $text( $row['pattern'] ?? '' ),
+		'label'     => sanitize_text_field( $text( $row['label'] ?? '' ) ),
+		'highlight' => ! empty( $row['highlight'] ),
+		'link'      => $text( $row['link'] ?? '' ),
+		'hide'      => ! empty( $row['hide'] ),
+	);
+	if ( $rule['hide'] ) {
+		// A hidden event shows nothing, so a hide rule's label and link don't apply.
+		$rule['label']     = '';
+		$rule['link']      = '';
+		$rule['highlight'] = false;
+	}
+	if ( '' === $rule['pattern'] && '' === $rule['label'] && '' === $rule['link'] && ! $rule['hide'] ) {
+		return null;
+	}
+
+	$errors = array();
+	if ( '' === $rule['pattern'] ) {
+		$errors['pattern'] = __( 'Enter the text or expression to look for in the event title.', 'lmsa-events' );
+	} elseif ( 'regex' === $rule['type'] && false === @preg_match( lmsa_events_calendar_regex( $rule['pattern'] ), '' ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- validity test.
+		/* translators: %s: expression. */
+		$errors['pattern'] = sprintf( __( '“%s” is not a valid regular expression.', 'lmsa-events' ), $rule['pattern'] );
+	}
+	if ( '' !== $rule['link'] && ! preg_match( '#^(https?://|/)#i', $rule['link'] ) ) {
+		$errors['link'] = __( 'The link must start with / (a page on this site) or https://', 'lmsa-events' );
+	} else {
+		$rule['link'] = lmsa_events_sanitize_link( $rule['link'] );
+	}
+	return array(
+		'rule'   => $rule,
 		'errors' => $errors,
 	);
 }
@@ -772,53 +786,70 @@ function lmsa_events_calendar_rule_matches( $rule, $title ) {
 }
 
 /**
- * Label, link and visibility for an event. An event is hidden if any hide rule matches it.
- * Otherwise the label and the link are each taken from the first matching rule that sets one,
- * so a rule can give a label, a link, or both. A link in the event's calendar description wins.
+ * Apply rules to an event title. An event is hidden if any hide rule matches it. Otherwise the
+ * label and the link are each taken from the first matching rule that sets one, so a rule can
+ * give a label, a link, or both.
+ *
+ * @param array[] $rules Clean rules.
+ * @param string  $title Event title.
+ * @return array{hide: int|null, label: int|null, link: int|null} Which rule (its key in $rules) does each.
+ */
+function lmsa_events_calendar_apply_rules( $rules, $title ) {
+	$by = array(
+		'hide'  => null,
+		'label' => null,
+		'link'  => null,
+	);
+	foreach ( $rules as $i => $rule ) {
+		if ( $rule['hide'] && lmsa_events_calendar_rule_matches( $rule, $title ) ) {
+			$by['hide'] = $i;
+			return $by;
+		}
+	}
+	foreach ( $rules as $i => $rule ) {
+		$label = null === $by['label'] && '' !== $rule['label'];
+		$link  = null === $by['link'] && '' !== $rule['link'];
+		if ( $rule['hide'] || ( ! $label && ! $link ) || ! lmsa_events_calendar_rule_matches( $rule, $title ) ) {
+			continue;
+		}
+		if ( $label ) {
+			$by['label'] = $i;
+		}
+		if ( $link ) {
+			$by['link'] = $i;
+		}
+		if ( null !== $by['label'] && null !== $by['link'] ) {
+			break;
+		}
+	}
+	return $by;
+}
+
+/**
+ * Label, link and visibility for an event, from the saved rules. A link in the event's calendar
+ * description wins.
  *
  * @param array $o Occurrence (title, url).
  * @return array{tag: string, is_regatta: bool, url: string, hidden: bool}
  */
 function lmsa_events_calendar_classify( $o ) {
 	$rules = lmsa_events_calendar_rules();
-	foreach ( $rules as $rule ) {
-		if ( $rule['hide'] && lmsa_events_calendar_rule_matches( $rule, $o['title'] ) ) {
-			return array(
-				'tag'        => '',
-				'is_regatta' => false,
-				'url'        => '',
-				'hidden'     => true,
-			);
-		}
+	$by    = lmsa_events_calendar_apply_rules( $rules, $o['title'] );
+	if ( null !== $by['hide'] ) {
+		return array(
+			'tag'        => '',
+			'is_regatta' => false,
+			'url'        => '',
+			'hidden'     => true,
+		);
 	}
-
-	$tag       = '';
-	$highlight = false;
-	$url       = $o['url'] ?? '';
-	foreach ( $rules as $rule ) {
-		if ( $rule['hide'] ) {
-			continue;
-		}
-		if ( ( '' !== $tag || '' === $rule['label'] ) && ( '' !== $url || '' === $rule['link'] ) ) {
-			continue; // This rule has nothing left to contribute.
-		}
-		if ( ! lmsa_events_calendar_rule_matches( $rule, $o['title'] ) ) {
-			continue;
-		}
-		if ( '' === $tag && '' !== $rule['label'] ) {
-			$tag       = $rule['label'];
-			$highlight = $rule['highlight'];
-		}
-		if ( '' === $url && '' !== $rule['link'] ) {
-			$url = lmsa_events_url( $rule['link'] );
-		}
-		if ( '' !== $tag && '' !== $url ) {
-			break;
-		}
+	$url = $o['url'] ?? '';
+	if ( '' === $url && null !== $by['link'] ) {
+		$url = lmsa_events_url( $rules[ $by['link'] ]['link'] );
 	}
 	return array(
-		'tag'        => '' !== $tag ? $tag : trim( (string) lmsa_events_opt( 'calendar_default_label' ) ),
-		'is_regatta' => $highlight,
+		'tag'        => null !== $by['label'] ? $rules[ $by['label'] ]['label'] : trim( (string) lmsa_events_opt( 'calendar_default_label' ) ),
+		'is_regatta' => null !== $by['label'] && $rules[ $by['label'] ]['highlight'],
 		'url'        => $url,
 		'hidden'     => false,
 	);

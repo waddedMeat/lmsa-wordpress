@@ -1,9 +1,9 @@
 /**
  * Event rules editor (Settings › LMSA Events): edits the rules as rows and keeps them as JSON in a
  * hidden field, which the form saves.
- * Each rule: { type: 'exact'|'contains'|'regex', pattern, label, highlight, link, hide }. Matching mirrors
- * lmsa_events_calendar_classify() in PHP: any matching hide rule hides the event; otherwise label and link
- * each come from the first matching rule that sets one.
+ * Each rule: { type: 'exact'|'contains'|'regex', pattern, label, highlight, link, hide }.
+ * After each change, WordPress checks the rules as they are on the page and tries them on the test title
+ * (lmsa_events_settings_test() in PHP), so this matches what saving and the site do. Nothing is saved.
  */
 ( function () {
 	const input = document.getElementById( 'lmsa-events-rules-value' );
@@ -37,32 +37,6 @@
 		hide: !! r.hide,
 	} ) ) );
 
-	// Same normalisation as PHP: capitals, spacing and straight/curly apostrophes don't matter.
-	const norm = ( s ) => s.replace( /'/g, '’' ).replace( /\s+/g, ' ' ).trim().toLowerCase();
-
-	function regexFor( row ) {
-		try {
-			// Browser regexes differ slightly from PHP's; without the strict u flag, valid PHP patterns aren't flagged.
-			return new RegExp( row.pattern, 'i' );
-		} catch ( e ) {
-			return null;
-		}
-	}
-
-	function matches( row, title ) {
-		if ( ! row.pattern.trim() ) {
-			return false;
-		}
-		if ( row.type === 'exact' ) {
-			return norm( title ) === norm( row.pattern );
-		}
-		if ( row.type === 'regex' ) {
-			const re = regexFor( row );
-			return !! re && re.test( title );
-		}
-		return title.toLowerCase().includes( row.pattern.trim().toLowerCase() );
-	}
-
 	function el( tag, attrs = {}, children = [] ) {
 		const node = document.createElement( tag );
 		Object.entries( attrs ).forEach( ( [ k, v ] ) => {
@@ -87,17 +61,9 @@
 
 	const save = () => { input.value = serialize( rows ); };
 
-	function problems( row ) {
-		if ( isEmpty( row ) ) {
-			return '';
-		}
-		if ( row.type === 'regex' && row.pattern && ! regexFor( row ) ) {
-			return t.badRegex;
-		}
-		if ( row.pattern.trim() && ! row.hide && ! row.label.trim() && ! row.link.trim() ) {
-			return t.needOutput;
-		}
-		return '';
+	// An empty label box shows what the event gets instead: the default label, as typed on this page.
+	function defaultLabel() {
+		return ( defaultInput ? defaultInput.value.trim() : '' ) || t.noLabel;
 	}
 
 	function render( focus ) {
@@ -111,26 +77,13 @@
 			const id = `${ base }-${ ++uid }`;
 			const name = fmt( t.rule, i + 1 );
 			const err = el( 'p', { class: 'lmsa-rules-error', id: id + '-err', role: 'status' } );
-			const field = ( key, label, hint, cls ) => [
+			const field = ( key, label, hint, cls ) => el( 'div', { class: `lmsa-rules-field is-${ key }` }, [
 				el( 'label', { for: `${ id }-${ key }`, class: 'lmsa-rules-label', text: label } ),
 				el( 'input', {
 					type: 'text', id: `${ id }-${ key }`, value: row[ key ], placeholder: hint, spellcheck: 'false', class: cls,
-					oninput: ( e ) => { row[ key ] = e.target.value; save(); check(); runTest(); },
+					oninput: ( e ) => { row[ key ] = e.target.value; save(); check(); },
 				} ),
-			];
-			const check = () => {
-				const msg = problems( row );
-				err.textContent = msg;
-				err.hidden = ! msg;
-				const p = item.querySelector( '.lmsa-rules-pattern' );
-				if ( msg === t.badRegex ) {
-					p.setAttribute( 'aria-invalid', 'true' );
-					p.setAttribute( 'aria-describedby', id + '-err' );
-				} else {
-					p.removeAttribute( 'aria-invalid' );
-					p.removeAttribute( 'aria-describedby' );
-				}
-			};
+			] );
 			const move = ( to, key ) => () => { [ rows[ to ], rows[ i ] ] = [ rows[ i ], rows[ to ] ]; save(); render( [ to, key ] ); };
 
 			const item = el( 'li', { class: 'lmsa-rules-row' + ( row.hide ? ' is-hide' : '' ) }, [
@@ -143,30 +96,31 @@
 							onclick: () => { rows.splice( i, 1 ); save(); render( [ Math.min( i, rows.length - 1 ), 'pattern' ] ); } } ),
 					] ),
 				] ),
-				el( 'label', { for: id + '-type', class: 'lmsa-rules-label', text: t.type } ),
-				el( 'select', { id: id + '-type', class: 'lmsa-rules-type', onchange: ( e ) => { row.type = e.target.value; save(); render( [ i, 'type' ] ); } }, [
-					el( 'option', { value: 'exact', selected: row.type === 'exact', text: t.exact } ),
-					el( 'option', { value: 'contains', selected: ! TYPES.includes( row.type ) || row.type === 'contains', text: t.contains } ),
-					el( 'option', { value: 'regex', selected: row.type === 'regex', text: t.regex } ),
+				el( 'div', { class: 'lmsa-rules-field is-type' }, [
+					el( 'label', { for: id + '-type', class: 'lmsa-rules-label', text: t.type } ),
+					el( 'select', { id: id + '-type', class: 'lmsa-rules-type', onchange: ( e ) => { row.type = e.target.value; save(); render( [ i, 'type' ] ); } }, [
+						el( 'option', { value: 'exact', selected: row.type === 'exact', text: t.exact } ),
+						el( 'option', { value: 'contains', selected: ! TYPES.includes( row.type ) || row.type === 'contains', text: t.contains } ),
+						el( 'option', { value: 'regex', selected: row.type === 'regex', text: t.regex } ),
+					] ),
 				] ),
-				...field( 'pattern', row.type === 'exact' ? t.patternExact : t.pattern, row.type === 'exact' ? t.exactHint : t.patternHint, 'lmsa-rules-pattern' + ( row.type === 'regex' ? ' is-regex' : '' ) ),
+				field( 'pattern', row.type === 'exact' ? t.patternExact : t.pattern, row.type === 'exact' ? t.exactHint : t.patternHint, 'lmsa-rules-pattern' + ( row.type === 'regex' ? ' is-regex' : '' ) ),
 				el( 'label', { class: 'lmsa-rules-check lmsa-rules-hide' }, [
 					el( 'input', { type: 'checkbox', checked: row.hide, onchange: ( e ) => { row.hide = e.target.checked; save(); render( [ i, 'hide' ] ); } } ),
 					document.createTextNode( ' ' + t.hide ),
 				] ),
 				row.hide && row.type !== 'exact' ? el( 'p', { class: 'description lmsa-rules-hidenote', text: t.hideNote } ) : null,
 				...( row.hide ? [] : [
-					...field( 'label', t.label, t.labelHint, 'lmsa-rules-labeltext' ),
-					el( 'label', { class: 'lmsa-rules-check' }, [
-						el( 'input', { type: 'checkbox', checked: row.highlight, onchange: ( e ) => { row.highlight = e.target.checked; save(); runTest(); } } ),
+					field( 'label', t.label, defaultLabel(), 'lmsa-rules-labeltext' ),
+					el( 'label', { class: 'lmsa-rules-check lmsa-rules-highlight' }, [
+						el( 'input', { type: 'checkbox', checked: row.highlight, onchange: ( e ) => { row.highlight = e.target.checked; save(); check(); } } ),
 						document.createTextNode( ' ' + t.highlight ),
 					] ),
-					...field( 'link', t.link, t.linkHint, 'lmsa-rules-link' ),
+					field( 'link', t.link, t.linkHint, 'lmsa-rules-link' ),
 				] ),
 				err,
 			] );
 			list.append( item );
-			check();
 		} );
 
 		box.append( list );
@@ -176,10 +130,11 @@
 		const testId = `${ base }-test`;
 		box.append( el( 'div', { class: 'lmsa-rules-test' }, [
 			el( 'label', { for: testId, class: 'lmsa-rules-label', text: t.test } ),
-			el( 'input', { type: 'text', id: testId, placeholder: t.testHint, value: testTitle, oninput: ( e ) => { testTitle = e.target.value; runTest(); } } ),
-			el( 'p', { class: 'lmsa-rules-result', 'aria-live': 'polite' } ),
+			el( 'input', { type: 'text', id: testId, placeholder: t.testHint, value: testTitle, oninput: ( e ) => { testTitle = e.target.value; check(); }, 'aria-describedby': testId + '-note' } ),
+			el( 'p', { class: 'description', id: testId + '-note', text: t.testNote } ),
+			el( 'div', { class: 'lmsa-rules-result', 'aria-live': 'polite' } ),
 		] ) );
-		runTest();
+		check();
 
 		if ( focus && focus[ 0 ] >= 0 ) {
 			const row = list.children[ focus[ 0 ] ];
@@ -189,41 +144,77 @@
 		}
 	}
 
-	function defaultLabel() {
-		const value = defaultInput ? defaultInput.value.trim() : '';
-		return value ? t.testDefault.replace( '%s', value ) : t.testNoLabel;
+	// Ask WordPress once typing pauses. Only the answer to the latest request is shown.
+	let timer = 0;
+	let latest = 0;
+	function check() {
+		const request = ++latest;
+		clearTimeout( timer );
+		timer = setTimeout( async () => {
+			let data = null;
+			try {
+				const response = await fetch( window.ajaxurl, {
+					method: 'POST',
+					credentials: 'same-origin',
+					body: new URLSearchParams( {
+						action: 'lmsa_events_test',
+						_ajax_nonce: t.nonce,
+						rules: JSON.stringify( rows ),
+						title: testTitle,
+						default_label: defaultInput ? defaultInput.value : '',
+					} ),
+				} );
+				const answer = await response.json();
+				data = answer && answer.success ? answer.data : null;
+			} catch ( e ) {
+				data = null;
+			}
+			if ( request === latest ) {
+				show( data );
+			}
+		}, 300 );
 	}
 
-	function runTest() {
-		const out = box.querySelector( '.lmsa-rules-result' );
-		if ( ! out ) {
+	// Problems and notes go under their rule, the test result under the test title.
+	function show( data ) {
+		const result = box.querySelector( '.lmsa-rules-result' );
+		if ( ! data ) {
+			result.replaceChildren( el( 'p', { class: 'lmsa-rules-error', text: t.testFailed } ) );
 			return;
 		}
-		const title = testTitle.trim();
-		out.replaceChildren();
-		if ( ! title ) {
-			return;
-		}
-		const usable = rows.map( ( r, i ) => ( { r, i } ) ).filter( ( { r } ) => ! problems( r ) && matches( r, title ) );
-		const hidden = usable.find( ( { r } ) => r.hide );
-		if ( hidden ) {
-			out.append( el( 'strong', { text: fmt( t.testHidden, hidden.i + 1 ) } ) );
-			return;
-		}
-		const lab = usable.find( ( { r } ) => ! r.hide && r.label.trim() );
-		const lnk = usable.find( ( { r } ) => ! r.hide && r.link.trim() );
-		out.append(
-			el( 'span', { text: lab ? fmt( t.testLabel, lab.r.label.trim() + ( lab.r.highlight ? ` (${ t.testHigh })` : '' ), lab.i + 1 ) : defaultLabel() } ),
-			el( 'br' ),
-			el( 'span', { text: lnk ? fmt( t.testLink, lnk.r.link.trim(), lnk.i + 1 ) : t.testNoLink } ),
-		);
+		box.querySelectorAll( '.lmsa-rules-row' ).forEach( ( item, i ) => {
+			const errors = data.errors.filter( ( e ) => e.row === i );
+			const err = item.querySelector( '.lmsa-rules-error' );
+			const notes = data.notes.filter( ( n ) => n.row === i );
+			const text = [ ...errors, ...notes ].map( ( m ) => m.message ).join( ' ' );
+			err.classList.toggle( 'is-note', ! errors.length );
+			if ( err.textContent !== text ) {
+				err.textContent = text;
+			}
+			[ 'pattern', 'link' ].forEach( ( key ) => {
+				const field = item.querySelector( `.is-${ key } input` );
+				if ( field && errors.some( ( e ) => e.field === key ) ) {
+					field.setAttribute( 'aria-invalid', 'true' );
+					field.setAttribute( 'aria-describedby', err.id );
+				} else if ( field ) {
+					field.removeAttribute( 'aria-invalid' );
+					field.removeAttribute( 'aria-describedby' );
+				}
+			} );
+		} );
+		result.replaceChildren( ...data.result.map( ( line ) => el( 'p', { text: line } ) ) );
 	}
 
 	render();
 
-	// The tester mentions the default label, so refresh it when that field changes.
+	// The rules' empty label boxes and the tester show the default label: keep them in step with it.
 	if ( defaultInput ) {
-		defaultInput.addEventListener( 'input', runTest );
+		defaultInput.addEventListener( 'input', () => {
+			box.querySelectorAll( '.lmsa-rules-labeltext' ).forEach( ( field ) => {
+				field.placeholder = defaultLabel();
+			} );
+			check();
+		} );
 	}
 
 	// Enter in a rule or in the tester shouldn't save the whole form.

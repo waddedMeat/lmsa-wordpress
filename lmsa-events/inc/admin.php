@@ -144,6 +144,120 @@ function lmsa_events_settings_save( $sent ) {
 }
 
 /**
+ * Check the rules on the settings page as they are now, saved or not, and try them on an event
+ * title. Uses the same code as saving and as the site itself; nothing is saved.
+ */
+function lmsa_events_settings_test() {
+	check_ajax_referer( 'lmsa_events_test' );
+	if ( ! current_user_can( LMSA_EVENTS_CAP ) ) {
+		wp_send_json_error( null, 403 );
+	}
+	$sent = fn( $key ) => isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? wp_unslash( $_POST[ $key ] ) : ''; // phpcs:ignore WordPress.Security -- nonce checked above; each value is cleaned where it's used.
+	$rows = json_decode( $sent( 'rules' ), true );
+	if ( ! is_array( $rows ) ) {
+		wp_send_json_error( null, 400 );
+	}
+	wp_send_json_success( lmsa_events_settings_test_rules( array_values( $rows ), trim( wp_check_invalid_utf8( $sent( 'title' ) ) ), sanitize_text_field( $sent( 'default_label' ) ) ) );
+}
+
+/**
+ * What's wrong with each rule, and what the rules do with an event title.
+ *
+ * @param array[] $rows          Rules as submitted, in the page's order.
+ * @param string  $title         Event title; empty to only check the rules.
+ * @param string  $default_label Label when no rule matches.
+ * @return array{errors: array[], notes: array[], result: string[]} Errors (row, field, message) stop the rules being
+ *                                                                 saved, notes (row, message) don't; result lines (plain text).
+ */
+function lmsa_events_settings_test_rules( $rows, $title, $default_label ) {
+	$rules  = array();
+	$errors = array();
+	$notes  = array();
+	$broken = array();
+	foreach ( $rows as $i => $row ) {
+		$clean = lmsa_events_calendar_clean_rule( $row );
+		if ( null === $clean ) {
+			continue;
+		}
+		if ( ! $clean['errors'] ) {
+			$rule = $clean['rule'];
+			if ( $rule['hide'] || '' !== $rule['label'] || '' !== $rule['link'] ) {
+				$rules[ $i ] = $rule;
+			} else {
+				$notes[] = array(
+					'row'     => $i,
+					'message' => '' !== $default_label
+						/* translators: %s: default label. */
+						? sprintf( __( 'This rule has no effect yet: matching events already get “%s” unless another rule labels them. Add a label or a link, or tick “Hide these events”.', 'lmsa-events' ), $default_label )
+						: __( 'This rule has no effect yet. Add a label or a link, or tick “Hide these events”.', 'lmsa-events' ),
+				);
+			}
+			continue;
+		}
+		$broken[] = $i + 1;
+		foreach ( $clean['errors'] as $field => $message ) {
+			$errors[] = array(
+				'row'     => $i,
+				'field'   => $field,
+				'message' => $message,
+			);
+		}
+	}
+	if ( '' === $title ) {
+		return array(
+			'errors' => $errors,
+			'notes'  => $notes,
+			'result' => array(),
+		);
+	}
+
+	$by     = lmsa_events_calendar_apply_rules( $rules, $title );
+	$result = array();
+	if ( null !== $by['hide'] ) {
+		/* translators: %d: rule number. */
+		$result[] = sprintf( __( 'Hidden (rule %d)', 'lmsa-events' ), $by['hide'] + 1 );
+	} else {
+		if ( null !== $by['label'] ) {
+			$rule = $rules[ $by['label'] ];
+			/* translators: 1: label, 2: rule number. */
+			$result[] = sprintf( $rule['highlight'] ? __( 'Label: %1$s, highlighted (rule %2$d)', 'lmsa-events' ) : __( 'Label: %1$s (rule %2$d)', 'lmsa-events' ), $rule['label'], $by['label'] + 1 );
+		} elseif ( '' !== $default_label ) {
+			/* translators: %s: default label. */
+			$result[] = sprintf( __( 'Label: %s (no rule gives it one, so the default label is used)', 'lmsa-events' ), $default_label );
+		} else {
+			$result[] = __( 'Label: none', 'lmsa-events' );
+		}
+		$result[] = null !== $by['link']
+			/* translators: 1: link, 2: rule number. */
+			? sprintf( __( 'Link: %1$s (rule %2$d)', 'lmsa-events' ), $rules[ $by['link'] ]['link'], $by['link'] + 1 )
+			: __( 'Link: none (unless the calendar description has one)', 'lmsa-events' );
+
+		$unused = array();
+		foreach ( $rules as $i => $rule ) {
+			if ( ! in_array( $i, array( $by['label'], $by['link'] ), true ) && lmsa_events_calendar_rule_matches( $rule, $title ) ) {
+				$unused[] = $i + 1;
+			}
+		}
+		if ( $unused ) {
+			/* translators: %s: rule numbers. */
+			$result[] = sprintf( __( 'Also matches, but a rule above comes first: %s', 'lmsa-events' ), implode( ', ', $unused ) );
+		}
+	}
+	if ( $broken ) {
+		$result[] = sprintf(
+			/* translators: %s: rule number, or several. */
+			_n( 'Rule %s was left out of this test because it needs fixing. See the message under it.', 'Rules %s were left out of this test because they need fixing. See the messages under them.', count( $broken ), 'lmsa-events' ),
+			implode( ', ', $broken )
+		);
+	}
+	return array(
+		'errors' => $errors,
+		'notes'  => $notes,
+		'result' => $result,
+	);
+}
+
+/**
  * Whether the calendar was read just now, for the message after saving.
  *
  * @return bool
@@ -176,31 +290,21 @@ function lmsa_events_settings_assets() {
 			'exactHint'    => __( 'e.g. Thanksgiving', 'lmsa-events' ),
 			'hide'         => __( 'Hide these events', 'lmsa-events' ),
 			'hideNote'     => __( 'Careful: this hides every event whose title matches. For holidays, choose “is exactly” so club events like “After Christmas Party” still show.', 'lmsa-events' ),
-			/* translators: %d: rule number. */
-			'testHidden'   => __( 'Hidden (rule %d)', 'lmsa-events' ),
-			'label'        => __( 'Label (optional)', 'lmsa-events' ),
-			'labelHint'    => __( 'e.g. Regatta', 'lmsa-events' ),
+			'label'        => __( 'Label', 'lmsa-events' ),
+			'noLabel'      => __( 'No label', 'lmsa-events' ),
 			'highlight'    => __( 'Highlight this label', 'lmsa-events' ),
-			'link'         => __( 'Link to (optional)', 'lmsa-events' ),
+			'link'         => __( 'Link to', 'lmsa-events' ),
 			'linkHint'     => __( '/page-path/ or https://…', 'lmsa-events' ),
 			'up'           => __( 'Move up', 'lmsa-events' ),
 			'down'         => __( 'Move down', 'lmsa-events' ),
 			'remove'       => __( 'Remove rule', 'lmsa-events' ),
 			'add'          => __( 'Add rule', 'lmsa-events' ),
 			'empty'        => __( 'No rules. Every event is shown with the default label, and only links when its Google Calendar description has a link.', 'lmsa-events' ),
-			'badRegex'     => __( 'Not a valid regular expression.', 'lmsa-events' ),
-			'needOutput'   => __( 'Give this rule a label or a link, or tick “Hide these events”.', 'lmsa-events' ),
 			'test'         => __( 'Test an event title', 'lmsa-events' ),
 			'testHint'     => __( 'e.g. LMSA Famous Mother’s Arm Race', 'lmsa-events' ),
-			/* translators: 1: label, 2: rule number. */
-			'testLabel'    => __( 'Label: %1$s (rule %2$d)', 'lmsa-events' ),
-			'testHigh'     => __( 'highlighted', 'lmsa-events' ),
-			/* translators: %s: default label. */
-			'testDefault'  => __( 'Label: %s (no rule matched, so the default label is used)', 'lmsa-events' ),
-			'testNoLabel'  => __( 'Label: none', 'lmsa-events' ),
-			/* translators: 1: link, 2: rule number. */
-			'testLink'     => __( 'Link: %1$s (rule %2$d)', 'lmsa-events' ),
-			'testNoLink'   => __( 'Link: none (unless the calendar description has one)', 'lmsa-events' ),
+			'testNote'     => __( 'Tries the rules as they are above, including changes you haven’t saved.', 'lmsa-events' ),
+			'testFailed'   => __( 'The rules couldn’t be checked. Reload the page and try again (copy anything you haven’t saved first).', 'lmsa-events' ),
+			'nonce'        => wp_create_nonce( 'lmsa_events_test' ),
 		)
 	);
 }
@@ -245,10 +349,10 @@ function lmsa_events_settings_page() {
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><label for="lmsa-events-default-label"><?php esc_html_e( 'Label when no rule matches', 'lmsa-events' ); ?></label></th>
+					<th scope="row"><label for="lmsa-events-default-label"><?php esc_html_e( 'Default label', 'lmsa-events' ); ?></label></th>
 					<td>
 						<input type="text" class="regular-text" id="lmsa-events-default-label" name="lmsa_events[calendar_default_label]" value="<?php echo esc_attr( $value( 'calendar_default_label' ) ); ?>" aria-describedby="lmsa-events-default-label-help">
-						<p class="description" id="lmsa-events-default-label-help"><?php esc_html_e( 'Leave empty to show no label on those events.', 'lmsa-events' ); ?></p>
+						<p class="description" id="lmsa-events-default-label-help"><?php esc_html_e( 'Used when no matching rule has a label. Leave empty to show none.', 'lmsa-events' ); ?></p>
 					</td>
 				</tr>
 				<tr>
@@ -262,7 +366,7 @@ function lmsa_events_settings_page() {
 					<th scope="row"><?php esc_html_e( 'Event labels and links', 'lmsa-events' ); ?></th>
 					<td>
 						<div class="lmsa-rules-help">
-							<p><?php esc_html_e( 'Each rule looks at the event title and can give the event a label (like “Regatta”), a link, or both, or hide it (for holidays typed into the calendar). Capitals are ignored.', 'lmsa-events' ); ?></p>
+							<p><?php esc_html_e( 'Each rule looks at the event title and can give the event a label (like “Regatta”), a link, or both, or hide it (for holidays typed into the calendar). A rule with none of these has no effect. Capitals are ignored.', 'lmsa-events' ); ?></p>
 							<p><?php esc_html_e( 'Rules are checked from the top: an event gets the label of the first matching rule that has a label, and the link of the first matching rule that has a link. Use the arrows to change the order. Any matching hide rule hides the event, whatever its position. A link in the event’s Google Calendar description always wins.', 'lmsa-events' ); ?></p>
 						</div>
 						<input type="hidden" id="lmsa-events-rules-value" name="lmsa_events[calendar_rules]" value="<?php echo esc_attr( $value( 'calendar_rules' ) ); ?>">

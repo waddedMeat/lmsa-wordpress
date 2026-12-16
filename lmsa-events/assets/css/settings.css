@@ -1,8 +1,12 @@
 /* Event rules editor on Settings › LMSA Events. */
 
-.lmsa-rules,
 .lmsa-rules-help {
 	max-width: 40rem;
+}
+
+.lmsa-rules {
+	container-type: inline-size;
+	max-width: 64rem;
 }
 
 .lmsa-rules-help p:first-child {
@@ -64,7 +68,7 @@
 	color: #50575e;
 }
 
-.lmsa-rules-row input,
+.lmsa-rules-row input[type="text"],
 .lmsa-rules-row select,
 .lmsa-rules-test input {
 	width: 100%;
@@ -76,7 +80,7 @@
 	font-size: 12px;
 }
 
-.lmsa-rules-pattern[aria-invalid="true"] {
+.lmsa-rules-field input[aria-invalid="true"] {
 	border-color: #d63638;
 	box-shadow: 0 0 0 1px #d63638;
 }
@@ -85,6 +89,10 @@
 	margin: 4px 0 0;
 	color: #d63638;
 	font-size: 12px;
+}
+
+.lmsa-rules-error.is-note {
+	color: #50575e;
 }
 
 .lmsa-rules-add {
@@ -104,8 +112,9 @@
 	word-break: break-word;
 }
 
-.lmsa-rules-result .is-miss {
-	color: #50575e;
+.lmsa-rules-result p {
+	margin: 2px 0;
+	font-size: inherit;
 }
 
 .lmsa-rules-check {
@@ -117,7 +126,7 @@
 }
 
 .lmsa-rules-check input[type="checkbox"] {
-	width: auto;
+	flex: none;
 	margin: 0;
 }
 
@@ -145,4 +154,81 @@
 	font-size: 12px;
 	background: #fcf9e8;
 	border-left: 3px solid #dba617;
+}
+
+/* With room, a rule takes two lines (a hide rule one):
+   Rule 1  | is exactly | text ................ | Hide these events
+   up down | label      | Highlight | link ......................... */
+@container (min-width: 44rem) {
+	.lmsa-rules-row {
+		display: grid;
+		grid-template-columns: 6rem 13rem 10.5rem minmax(0, 1fr) 9.5rem;
+		gap: 6px 12px;
+		align-items: end;
+		margin-bottom: 6px;
+		padding: 6px 10px 8px;
+	}
+
+	.lmsa-rules-head {
+		grid-row: 1 / span 2;
+		display: block;
+		align-self: start;
+		margin: 0;
+	}
+
+	.lmsa-rules-row.is-hide .lmsa-rules-head {
+		grid-row: 1;
+	}
+
+	.lmsa-rules-num {
+		display: block;
+	}
+
+	.lmsa-rules-label {
+		margin-top: 0;
+	}
+
+	.lmsa-rules-row .lmsa-rules-field input,
+	.lmsa-rules-row .lmsa-rules-field select {
+		min-height: 32px;
+		padding-top: 0;
+		padding-bottom: 0;
+		line-height: 30px;
+	}
+
+	.lmsa-rules-check {
+		min-height: 32px;
+		margin: 0;
+	}
+
+	.lmsa-rules-field.is-type,
+	.lmsa-rules-field.is-label {
+		grid-column: 2;
+	}
+
+	.lmsa-rules-field.is-pattern {
+		grid-column: 3 / span 2;
+	}
+
+	.lmsa-rules-hide {
+		grid-column: 5;
+	}
+
+	.lmsa-rules-highlight {
+		grid-column: 3;
+	}
+
+	.lmsa-rules-field.is-link {
+		grid-column: 4 / span 2;
+	}
+
+	.lmsa-rules-row .lmsa-rules-hidenote,
+	.lmsa-rules-row .lmsa-rules-error {
+		grid-column: 2 / -1;
+		margin: 0;
+	}
+
+	.lmsa-rules-test {
+		max-width: 40rem;
+	}
 }
