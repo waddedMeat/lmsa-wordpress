@@ -6,13 +6,15 @@
  * WordPress then asks the update_plugins_github.com / update_themes_github.com filters for updates
  * instead of wordpress.org. This class answers from the repository's latest release, which must have
  * a tag like v1.2.0 and an attached zip named FOLDER-theme.zip or FOLDER-plugin.zip
- * (lmsa-theme.zip, lmsa-notices-plugin.zip). The folder inside the zip is the plain folder name.
+ * (lmsa-theme.zip, lmsa-notices-plugin.zip, lmsa-events-plugin.zip). The folder inside the zip is the
+ * plain folder name.
  *
  * For a private repository, define a read-only token in wp-config.php:
  *     define( 'LMSA_GITHUB_TOKEN', 'github_pat_...' );
  * (a fine-grained token with "Contents: Read-only" access to the repository).
  *
- * This same file ships in the LMSA theme and the LMSA Notices plugin; whichever loads first is used.
+ * This same file ships in the LMSA theme and the LMSA Notices and LMSA Events plugins; whichever loads
+ * first is used.
  * Keep the copies identical (scripts/check-versions.sh checks).
  *
  * @package LMSA
