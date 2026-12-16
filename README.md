@@ -5,6 +5,7 @@ Code for flalmsa.org, the Lake Monroe Sailing Association site.
 - `lmsa/`: the **LMSA** theme. See `lmsa/README.md`.
 - `lmsa-notices/`: the **LMSA Notices** plugin, which runs the site-wide notice bar.
 - `lmsa-events/`: the **LMSA Events** plugin: upcoming events from the club's Google Calendar (with labels, links and hidden holidays) and the latest racing results, kept up to date on cached pages. See below.
+- `mu-plugins/lmsa-security.php`: **LMSA Security**, a must-use plugin that adds basic browser protections and hides usernames from visitors. It works whatever the theme. See below.
 
 All three require WordPress 6.5+ and PHP 8.1+. GitHub checks every push on PHP 8.1, 8.2 and 8.3. Each release has `lmsa-theme.zip`, `lmsa-notices-plugin.zip` and `lmsa-events-plugin.zip` attached.
 
@@ -33,6 +34,17 @@ Reads the club's public calendar feed every hour, applies the label and link rul
 The plugin's settings are stored where the LMSA theme kept them up to 1.0.x (the `lmsa_options` option), and the events file and hourly job keep their names, so nothing needs moving.
 
 **Moving from theme 1.0.x:** install and activate the plugin first, then update the theme. While the old theme is active, the plugin waits (a notice says so) and the theme keeps doing the job; after the theme update the plugin takes over.
+
+## LMSA Security (must-use plugin)
+
+Upload `mu-plugins/lmsa-security.php` by SFTP to the site's `wp-content/mu-plugins/` folder (create the folder if it isn't there). WordPress loads it on every request: there's nothing to activate, and it can't be switched off from the dashboard. It's listed under **Plugins › Must-Use**. It has no automatic updates: to update it, upload the new copy over the old one. To remove it, delete the file. After uploading or changing it, flush the site cache.
+
+What it does:
+
+- **Headers** on every page: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and `X-Frame-Options: SAMEORIGIN` (other sites can't show the pages in a frame).
+- **Usernames hidden from visitors:** the REST API's user list only answers people who can write posts (the editor needs it); author pages (`/author/…/`, `/?author=1`) are "Page not found"; the sitemap's author list and the author fields in link previews are removed.
+
+Not covered by code: WordPress shows each author's display name in the RSS feed and on posts, so a display name shouldn't be the same as the username (**Users › Profile › Display name publicly as**).
 
 ## Updating
 
