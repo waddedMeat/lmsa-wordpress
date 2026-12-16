@@ -157,18 +157,20 @@ function lmsa_events_live_refresh() {
  * so the new version is only remembered once it reports that it cleared: otherwise the next
  * hourly run tries again. The version isn't compared with home.json, which page views and page
  * saves rewrite too.
+ *
+ * @param bool $always Clear even if the events and results are the same (the settings were saved).
  */
-function lmsa_events_live_clear_cache() {
+function lmsa_events_live_clear_cache( $always = false ) {
 	$host = $GLOBALS['wpaas_cache_class'] ?? null;
 	if ( ! is_object( $host ) || ! is_callable( array( $host, 'do_ban' ) ) ) {
 		return;
 	}
 	$data = lmsa_events_live_data();
-	if ( null === $data['events'] ) {
+	if ( null === $data['events'] && ! $always ) {
 		return; // The calendar has never loaded, so there's nothing to compare.
 	}
-	$version = md5( wp_json_encode( array( array_column( $data['events'], 'id' ), array_column( $data['results'], 'id' ) ) ) );
-	if ( get_option( LMSA_EVENTS_LIVE_SHOWN ) === $version ) {
+	$version = md5( wp_json_encode( array( array_column( (array) $data['events'], 'id' ), array_column( $data['results'], 'id' ) ) ) );
+	if ( ! $always && get_option( LMSA_EVENTS_LIVE_SHOWN ) === $version ) {
 		return;
 	}
 	add_action(

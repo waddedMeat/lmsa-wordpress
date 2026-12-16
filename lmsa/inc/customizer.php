@@ -85,7 +85,8 @@ function lmsa_customize_register( $wp_customize ) {
 		'lmsa_content',
 		array(
 			'title'       => __( 'LMSA Site Content', 'lmsa' ),
-			'description' => __( 'Text, photos, links and (with the LMSA Events plugin) the event calendar for the site. Links can be full URLs or site paths such as /membership/.', 'lmsa' ),
+			'description' => __( 'Text, photos and links for the site. Links can be full URLs or site paths such as /membership/.', 'lmsa' )
+				. ( lmsa_has_events() ? ' ' . __( 'For the event calendar, go to Settings › LMSA Events.', 'lmsa' ) : '' ),
 			'priority'    => 25,
 		)
 	);
@@ -95,9 +96,8 @@ function lmsa_customize_register( $wp_customize ) {
 	$wp_customize->add_section(
 		'lmsa_hero',
 		array(
-			'title'    => __( 'Home page: top banner', 'lmsa' ),
-			'panel'    => 'lmsa_content',
-			'priority' => 10,
+			'title' => __( 'Home page: top banner', 'lmsa' ),
+			'panel' => 'lmsa_content',
 		)
 	);
 	$add( 'hero_eyebrow', 'lmsa_hero', __( 'Small line above the heading', 'lmsa' ) );
@@ -114,9 +114,8 @@ function lmsa_customize_register( $wp_customize ) {
 	$wp_customize->add_section(
 		'lmsa_club',
 		array(
-			'title'    => __( 'Club details', 'lmsa' ),
-			'panel'    => 'lmsa_content',
-			'priority' => 30, // After the LMSA Events plugin's "Home page: upcoming events" (20).
+			'title' => __( 'Club details', 'lmsa' ),
+			'panel' => 'lmsa_content',
 		)
 	);
 	$add( 'about_heading', 'lmsa_club', __( 'Home page: about heading', 'lmsa' ) );
@@ -124,7 +123,10 @@ function lmsa_customize_register( $wp_customize ) {
 	$add( 'fleets', 'lmsa_club', __( 'Fleets on the lake (comma-separated)', 'lmsa' ) );
 	$add( 'location', 'lmsa_club', __( 'Location line', 'lmsa' ) );
 	$add( 'address', 'lmsa_club', __( 'Street address (footer)', 'lmsa' ) );
-	$add( 'results_page', 'lmsa_club', __( 'Racing results page', 'lmsa' ), 'url', array( 'description' => __( 'The home page lists the newest links from this page.', 'lmsa' ) ) );
+	if ( ! lmsa_has_events() ) {
+		// With the LMSA Events plugin, this setting is on the plugin's page (Settings › LMSA Events).
+		$add( 'results_page', 'lmsa_club', __( 'Racing results page', 'lmsa' ), 'url', array( 'description' => __( 'Where the “All results” links go.', 'lmsa' ) ) );
+	}
 	$add( 'facebook_url', 'lmsa_club', __( 'Facebook page', 'lmsa' ), 'url' );
 	$add( 'instagram_url', 'lmsa_club', __( 'Instagram profile', 'lmsa' ), 'url' );
 	$add( 'sponsors', 'lmsa_club', __( 'Sponsors', 'lmsa' ), 'textarea', array( 'description' => __( 'One per line: Name|https://link. Only used when no logos are set under Appearance › Widgets › Sponsor logos.', 'lmsa' ) ) );

@@ -14,7 +14,7 @@ All three require WordPress 6.5+ and PHP 8.1+. GitHub checks every push on PHP 8
 1. Open the latest release on GitHub (**Releases** in the repository sidebar) and download `lmsa-theme.zip`, `lmsa-notices-plugin.zip` and `lmsa-events-plugin.zip`.
 2. In wp-admin, go to **Plugins › Add New › Upload Plugin**, choose `lmsa-notices-plugin.zip`, then click **Install Now** and **Activate**. Do the same with `lmsa-events-plugin.zip`.
 3. Go to **Appearance › Themes › Add New › Upload Theme**, choose `lmsa-theme.zip`, then click **Install Now** and **Activate**.
-4. Set the main menu under **Appearance › Menus** ("Main menu" location), then fill in **Appearance › Customize › LMSA Site Content** (the events settings are there too, under **Home page: upcoming events**).
+4. Set the main menu under **Appearance › Menus** ("Main menu" location), then fill in **Appearance › Customize › LMSA Site Content** and **Settings › LMSA Events**.
 5. **Private repository only:** WordPress needs a token to see updates. On GitHub, create a fine-grained personal access token (**Settings › Developer settings › Fine-grained tokens**). Limit it to this repository, with **Contents: Read-only** permission. Then add it to the site's `wp-config.php`, above the "That's all, stop editing" line:
 
    ```php
@@ -25,7 +25,7 @@ All three require WordPress 6.5+ and PHP 8.1+. GitHub checks every push on PHP 8
 
 ## LMSA Events plugin
 
-Reads the club's public calendar feed every hour, applies the label and link rules, finds the newest links on the racing results page, and keeps `wp-content/uploads/lmsa/home.json` up to date for pages served from a cache. When the hourly run finds that the events or results shown have changed, it also clears GoDaddy's cache (the same as **Flush Cache** in wp-admin; on other hosts this does nothing). Settings: **Appearance › Customize** (with the LMSA theme, under **LMSA Site Content › Home page: upcoming events**; otherwise **LMSA events**).
+Reads the club's public calendar feed every hour, applies the label and link rules, finds the newest links on the racing results page, and keeps `wp-content/uploads/lmsa/home.json` up to date for pages served from a cache. When the hourly run finds that the events or results shown have changed, it also clears GoDaddy's cache (the same as **Flush Cache** in wp-admin; on other hosts this does nothing). Settings: **Settings › LMSA Events**, or the **Settings** link next to the plugin on the Plugins screen.
 
 - **With the LMSA theme:** the theme shows the events and results on its home page, in its own design. Without the plugin, the theme's home page shows a link to the calendar instead, and the Dashboard says the plugin is missing.
 - **With any other theme** (for example the default theme WordPress falls back on): the plugin adds a simple list of upcoming events and the latest results to the top of the home page.

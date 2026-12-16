@@ -15,6 +15,7 @@ defined( 'ABSPATH' ) || exit;
 // carry over when the plugin takes over.
 const LMSA_EVENTS_CAL_CACHE      = 'lmsa_calendar_events';
 const LMSA_EVENTS_CAL_LAST_GOOD  = 'lmsa_calendar_last_good';
+const LMSA_EVENTS_CAL_KEEP       = 90 * MINUTE_IN_SECONDS; // How long a fetched copy is used.
 const LMSA_EVENTS_CAL_MAX_BYTES  = 5 * MB_IN_BYTES; // Far more than the club calendar (about 300 KB); a bigger download is refused.
 const LMSA_EVENTS_CAL_HORIZON    = '+13 months';
 const LMSA_EVENTS_CAL_MAX_EVENTS = 60;
@@ -36,7 +37,31 @@ function lmsa_events_calendar_occurrences() {
 	if ( 'unavailable' === $cached ) {
 		return null;
 	}
+
+	// The cached copy is gone. Clearing the host's cache can remove it early, so if the last good
+	// copy (kept in the database) is as fresh as a cached one would be, use that: nobody waits.
+	$last = lmsa_events_calendar_last_good( $feed );
+	$left = $last ? (int) $last['fetched'] + LMSA_EVENTS_CAL_KEEP - time() : 0;
+	if ( $left > 0 ) {
+		set_transient( lmsa_events_calendar_cache_key( $feed ), $last['events'], $left );
+		return $last['events'];
+	}
+	if ( $last ) {
+		// This page view fetches the feed; others in the meantime get the last good copy.
+		set_transient( lmsa_events_calendar_cache_key( $feed ), $last['events'], MINUTE_IN_SECONDS );
+	}
 	return lmsa_events_calendar_load( $feed );
+}
+
+/**
+ * The last copy of a feed that loaded properly.
+ *
+ * @param string $feed Feed URL.
+ * @return array{feed: string, events: array[], fetched: int}|null
+ */
+function lmsa_events_calendar_last_good( $feed ) {
+	$last = get_option( LMSA_EVENTS_CAL_LAST_GOOD );
+	return is_array( $last ) && ( $last['feed'] ?? '' ) === $feed && is_array( $last['events'] ?? null ) && isset( $last['fetched'] ) ? $last : null;
 }
 
 /**
@@ -65,7 +90,7 @@ function lmsa_events_calendar_load( $feed, $refresh = false ) {
 	$key    = lmsa_events_calendar_cache_key( $feed );
 	$events = lmsa_events_calendar_fetch( $feed );
 	if ( is_array( $events ) ) {
-		set_transient( $key, $events, 90 * MINUTE_IN_SECONDS );
+		set_transient( $key, $events, LMSA_EVENTS_CAL_KEEP );
 		update_option(
 			LMSA_EVENTS_CAL_LAST_GOOD,
 			array(
@@ -86,8 +111,8 @@ function lmsa_events_calendar_load( $feed, $refresh = false ) {
 	}
 
 	// Feed unavailable: use the last good copy, and wait 10 minutes before trying again.
-	$last   = get_option( LMSA_EVENTS_CAL_LAST_GOOD );
-	$events = ( is_array( $last ) && ( $last['feed'] ?? '' ) === $feed ) ? $last['events'] : null;
+	$last   = lmsa_events_calendar_last_good( $feed );
+	$events = $last ? $last['events'] : null;
 	set_transient( $key, $events ?? 'unavailable', 10 * MINUTE_IN_SECONDS );
 	return $events;
 }
@@ -627,7 +652,7 @@ function lmsa_events_calendar_default_rules() {
 }
 
 /**
- * Clean and check a list of event rules (from the Customizer's JSON).
+ * Clean and check a list of event rules (JSON, from the settings page).
  *
  * Each rule: type ("exact", "contains" or "regex"), pattern, label, highlight, link, hide.
  * Exact-rules match the whole title; contains-rules match anywhere in it; regex-rules are regular
@@ -797,15 +822,4 @@ function lmsa_events_calendar_classify( $o ) {
 		'url'        => $url,
 		'hidden'     => false,
 	);
-}
-
-/**
- * Clear the cached feed so the next page view fetches it again (used on Customizer save).
- */
-function lmsa_events_calendar_flush() {
-	global $wpdb;
-	delete_transient( lmsa_events_calendar_cache_key( trim( (string) lmsa_events_opt( 'calendar_feed' ) ) ) );
-	// Copies for feeds used before (the cache key includes the feed); with an object cache they
-	// aren't in the database and simply run out within 90 minutes.
-	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( '_transient_' . LMSA_EVENTS_CAL_CACHE ) . '%', $wpdb->esc_like( '_transient_timeout_' . LMSA_EVENTS_CAL_CACHE ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 }

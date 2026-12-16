@@ -24,7 +24,6 @@ require_once __DIR__ . '/inc/settings.php';
 require_once __DIR__ . '/inc/calendar.php';
 require_once __DIR__ . '/inc/events.php';
 require_once __DIR__ . '/inc/live.php';
-require_once __DIR__ . '/inc/customizer.php';
 require_once __DIR__ . '/inc/display.php';
 
 // Updates come from GitHub Releases (the Update URI above), not wordpress.org.
@@ -58,9 +57,12 @@ function lmsa_events_boot() {
 	add_action( 'save_post_page', 'lmsa_events_live_on_page_save', 99 );
 	add_action( 'template_redirect', 'lmsa_events_live_backup' );
 
-	// Settings.
-	add_action( 'customize_register', 'lmsa_events_customize_register', 20 );
-	add_action( 'customize_save_after', 'lmsa_events_customize_saved' );
+	// The settings page (not needed on the site itself).
+	if ( is_admin() ) {
+		require_once __DIR__ . '/inc/admin.php';
+		add_action( 'admin_menu', 'lmsa_events_admin_menu' );
+		add_filter( 'plugin_action_links_' . plugin_basename( LMSA_EVENTS_FILE ), 'lmsa_events_settings_link' );
+	}
 
 	// The plugin's own lists: home page (themes that don't show events), shortcodes and blocks.
 	add_filter( 'the_content', 'lmsa_events_add_to_home', 12 ); // After paragraphs and shortcodes are done.

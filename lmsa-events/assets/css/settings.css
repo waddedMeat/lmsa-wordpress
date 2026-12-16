@@ -1,4 +1,13 @@
-/* Event rules list in the Customizer. */
+/* Event rules editor on Settings › LMSA Events. */
+
+.lmsa-rules,
+.lmsa-rules-help {
+	max-width: 40rem;
+}
+
+.lmsa-rules-help p:first-child {
+	margin-top: 0;
+}
 
 .lmsa-rules-list {
 	list-style: none;
